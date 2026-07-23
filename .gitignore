@@ -1,0 +1,5 @@
+.DS_Store
+config.js
+.env
+server/data/favorites.json
+node_modules/

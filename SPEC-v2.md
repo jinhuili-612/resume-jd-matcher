@@ -1,0 +1,187 @@
+# SPEC-v2.md — 后端地基 + 粘贴链接分析 + 收藏夹
+
+> 这是 v2 阶段的**单一事实来源**。延续 SPEC.md 的纪律:Codex 每次施工前读这份,一切以它为准,不许自己发明字段名/文件名/函数名。需求变更先改 SPEC,再开新任务。
+> 本文件只覆盖 **第 0 期(后端地基)** 和 **第 1 期(粘贴链接 + 收藏夹)**。第 2 期(合规 API 拉岗 + 每日定时)、第 3 期(邮件解析)以后另写。
+
+---
+
+## 0. 前置条件(你本机要先满足)
+
+- 你的 Mac 需要装 **Node.js(LTS 版)**。先在终端跑 `node --version`:
+  - 有版本号(≥18)→ 跳过。
+  - 报 command not found → 去 nodejs.org 下 LTS 安装包装一下,再继续。
+- Claude API key 从前端 `config.js` **迁移到后端 `.env`**(见第 3 节),前端不再持有 key。
+
+---
+
+## 1. 为什么要后端(背景,勿跳过)
+
+三个目标功能都碰不了纯前端:
+- **粘贴链接抓取**:浏览器跨站抓页面被 CORS 拦,必须后端代抓。
+- **收藏夹跨天存储**:需要服务器端存储。
+- **(后续)每日定时 + 邮件解析**:需要常驻后端。
+
+同时,把 Claude 调用挪到后端,**API key 存服务器端、不再暴露在前端**,顺带解决了原来的安全隐患。
+
+---
+
+## 2. 技术选型(不许改)
+
+- 后端:**Node.js + Express**。
+- 前端:沿用现有单页(HTML + Tailwind CDN + 原生 JS + pdf.js/mammoth.js),移动到 `public/` 由后端托管。文件解析仍在前端本地做(只往输入框填文本)。
+- 存储:**本地 JSON 文件**(`server/data/favorites.json`),先不上数据库。
+- HTTP 请求(调 Claude):Node 内置 `fetch`;需渲染 JavaScript 的岗位页抓取:Playwright Chromium。
+- 页面正文提取:`cheerio`(或 `@mozilla/readability` + `jsdom`),取标题和主要文本。
+- 配置:`.env` 存 `CLAUDE_API_KEY`(gitignore),`.env.example` 作模板提交。
+- 不引入前端框架、不引入打包工具。
+
+---
+
+## 3. 文件结构(目标形态)
+
+```
+resume-jd-matcher/
+├── server/
+│   ├── index.js              # Express 入口:托管 public/、挂载 /api 路由
+│   ├── claude.js             # 封装调用 Claude 的函数(含预填、重试、temperature=0)
+│   ├── routes/
+│   │   ├── analyze.js        # POST /api/analyze
+│   │   ├── fetchJob.js       # POST /api/fetch-job
+│   │   └── favorites.js      # GET/POST/DELETE /api/favorites
+│   └── data/
+│       └── favorites.json    # 收藏存储(初始为 [])
+├── public/
+│   └── index.html            # 原前端,移入此处,去掉前端 key
+├── .env                      # CLAUDE_API_KEY=...(gitignore,勿提交)
+├── .env.example              # CLAUDE_API_KEY=your_key_here(提交)
+├── package.json
+├── start.command             # 更新为启动 node 服务器
+└── SPEC-v2.md
+```
+
+启动方式从 `python3 -m http.server` 改为 **`node server/index.js`**(默认端口 3000),浏览器开 `http://localhost:3000`。
+
+---
+
+## 4. 数据契约(不许改字段名)
+
+### 4.1 AnalysisResult
+`matchScore` / `missingKeywords` / `learningPaths[{skill,path}]` / `suggestions[{original,improved,reason}]` / `summary` / `modules[{name,weight,score,comment}]`。
+
+```json
+{
+  "matchScore": 72,
+  "missingKeywords": ["Kubernetes"],
+  "learningPaths": [
+    {
+      "skill": "Kubernetes",
+      "path": "先理解容器编排、Pod、Deployment 和 Service 的关系。可用一个本地小项目练习部署应用，再观察扩缩容与日志。"
+    }
+  ],
+  "suggestions": [{ "original": "...", "improved": "...", "reason": "..." }],
+  "summary": "核心工程能力匹配，容器编排经验仍需补强。",
+  "modules": [{ "name": "技能匹配", "weight": 40, "score": 72, "comment": "..." }]
+}
+```
+
+### 4.2 FetchJobResult(POST /api/fetch-job 返回)
+```json
+{ "title": "岗位标题(可空字符串)", "text": "提取出的岗位正文纯文本", "url": "原始链接" }
+```
+
+### 4.3 Favorite(收藏项)
+```json
+{
+  "id": "字符串唯一ID(时间戳或uuid)",
+  "createdAt": "ISO 时间字符串",
+  "jobTitle": "岗位标题",
+  "jobUrl": "岗位链接(手动贴或空)",
+  "jdText": "当时的 JD 文本",
+  "matchScore": 72,
+  "summary": "一句话总评",
+  "analysis": { "……完整的 AnalysisResult 对象……" }
+}
+```
+
+### 4.4 接口约定
+- `POST /api/analyze` 入参 `{ jdText, resumeText }`,返回 **AnalysisResult**。
+- `POST /api/fetch-job` 入参 `{ url }`,返回 **FetchJobResult**。
+- `GET /api/favorites` 返回 `Favorite[]`(按 createdAt 倒序)。
+- `POST /api/favorites` 入参一个 Favorite(可不含 id/createdAt,由后端补),返回存好的 Favorite。
+- `DELETE /api/favorites/:id` 删除,返回 `{ ok: true }`。
+- 所有接口出错时返回 `{ error: "中文说明" }` 且合适的 HTTP 状态码,前端友好提示、不崩溃。
+
+---
+
+## 5. 给 Codex 的分任务清单(按顺序,一次一个,每个完成后 git commit)
+
+### 第 0 期
+
+**任务 v2-1:搭 Express 地基 + 托管现有前端**
+- 建 `package.json`(type module 或 commonjs 二选一并全程一致)、`server/index.js`,用 Express 托管 `public/` 静态目录。
+- 把现有 `index.html`(及其引用)移入 `public/`。
+- 服务器默认端口 3000。
+- **验收**:`node server/index.js` 启动后,浏览器开 `http://localhost:3000` 能看到原来的界面,布局/上传/渲染照旧(analyze 暂时还调旧逻辑也可以)。
+
+**任务 v2-2:把 Claude 调用迁到后端**
+- 建 `server/claude.js`:封装调用 Claude Messages API 的函数,包含已有的 temperature=0、assistant 预填 `{`、失败重试最多 2 次、剥离 ```json``` 与截取 `{...}` 的健壮解析。key 从 `process.env.CLAUDE_API_KEY` 读。
+- 建 `server/routes/analyze.js` 实现 `POST /api/analyze`(入参 `{jdText, resumeText}`,返回 AnalysisResult),挂载到 `/api`。
+- 建 `.env`(含 `CLAUDE_API_KEY=`,加进 .gitignore)与 `.env.example`(占位符,提交)。用 dotenv 加载。
+- 前端 `analyze()` 改为 `fetch('/api/analyze', ...)` 调后端,**删除前端里的 Claude key、config.js 引用和浏览器直连 header**。数据契约、渲染逻辑不变。
+- **验收**:在 `.env` 填真 key、启动服务器,贴 JD+简历分析,结果正常;查看前端源码里**不再含任何 API key**。
+
+### 第 1 期
+
+**任务 v2-3:粘贴岗位链接 → 后端代抓 → 填入 JD 框**
+- 建 `server/routes/fetchJob.js` 实现 `POST /api/fetch-job`:后端用 fetch 抓 `url`,用 cheerio 提取标题和主要正文文本,返回 FetchJobResult。抓取失败(超时/被拒/无正文)返回中文错误。
+- 前端:在 JD 输入区上方加一个"粘贴岗位链接"输入框 + "抓取"按钮;点击后调 `/api/fetch-job`,把返回的 text 填进 JD 框(用户仍可手动编辑),title 可显示出来。抓取中显示"抓取中…"。
+- **说明与限制**:对公开、服务端渲染的岗位页效果好;对 LinkedIn/Boss 直聘等强反爬或强登录的站点可能抓不到完整正文——此时给友好提示,让用户手动粘贴 JD 文本兜底。不做绕过登录或反爬的处理。
+- **验收**:贴一个公开岗位页链接能把 JD 正文填进框并可分析;贴一个抓不动的链接有友好提示、不崩溃、可手动粘贴继续。
+
+**任务 v2-4:收藏夹(存储 + 列表 + 删除)**
+- 建 `server/routes/favorites.js` 实现 `GET/POST/DELETE /api/favorites`,读写 `server/data/favorites.json`(不存在则初始化为 `[]`)。
+- 前端:分析结果区加一个"收藏"按钮,点击把当前 JD、jobTitle/jobUrl(若来自抓取)、matchScore、summary 和完整 analysis 存为一个 Favorite(POST)。
+- 前端加一个"收藏夹"视图/切换:列出已收藏项(倒序),每项显示岗位标题、匹配度、总评、时间,可展开看完整分析、可删除。
+- `favorites.json` 加进 .gitignore(属于你的个人数据,不必进仓库);保留一个空的结构说明即可。
+- **验收**:分析后点收藏,刷新页面后在收藏夹里还能看到;能删除;删除后刷新不再出现。
+
+**任务 v2-5:抓取升级为 Playwright 无头浏览器 + 浏览器自动化地基**
+- 安装 `playwright` 与 Chromium 浏览器二进制;建立 `server/browser.js` 管理共享、懒加载的 Chromium 实例，并在进程退出时关闭。
+- `fetchRenderedText(url)` 新建页面、以 20 秒超时和 `networkidle` 导航，优先用可读性提取主要正文，失败时回退到 `body.innerText`;页面用完关闭，浏览器复用。
+- `POST /api/fetch-job` 改用该模块，保持 FetchJobResult `{ title, text, url }` 契约。无效链接、渲染失败、超时或无正文均返回中文友好错误。
+- 前端抓取按钮在请求期间显示“抓取中…”，并展示后端错误提示。强登录/强反爬站点(LinkedIn/Boss 直聘等)仍可能失败，此时提示用户手动粘贴 JD 文本;不做绕过。
+- **验收**:JavaScript 渲染的公开岗位页可提取正文;失败页面有友好提示且页面不崩溃;多个请求复用同一 Chromium 实例。
+
+**任务 v2-6:学习路径 + 收藏夹友好渲染**
+- AnalysisResult 新增 `learningPaths[{skill,path}]`;Claude 针对关键缺失技能生成中文探索性入门建议，每条 `path` 为 1–3 句。
+- 主结果区展示“学习路径”板块；缺失或空数组时隐藏，不影响已有分析结果。
+- 收藏夹展开后以总评、匹配度、缺失技能标签、简要改写建议和学习路径友好展示完整分析，不再展示原始 JSON；保留展开/收起与删除。
+- **验收**:新分析结果可展示学习路径；旧收藏没有 learningPaths 时正常展示且不报错。
+
+**任务 v2-7:收藏夹列表 + 详情页 + 补全学习路径**
+- 收藏夹在单页内提供两级视图：列表默认以表格显示岗位标题、匹配度、收藏时间和删除按钮；点击标题进入详情，详情顶部可返回列表。
+- 收藏详情展示完整分析板块：总评、匹配度、四模块、缺失技能标签、改写建议与学习路径；不再在列表中默认展开详情。
+- 保持 AnalysisResult 的 `learningPaths[{skill,path}]` 契约及 Claude 生成要求；主结果区和收藏详情均渲染学习路径，缺失或空数组时优雅隐藏。
+- **验收**:列表默认收起详情；可进入并返回详情；旧收藏缺少 learningPaths 时不报错。
+
+**任务 v2-8:学习路径截断修复 + 收藏夹整屏切换**
+- Claude 请求的 `max_tokens` 提升至 4096；将 AnalysisResult 的 `learningPaths` 放在 JSON 结构前段，并明确要求必须返回至少一项 `{ skill, path }`，降低输出截断导致字段缺失的风险。
+- 主结果区与收藏详情均在“改写建议”之后渲染学习路径；学习路径为空或旧收藏缺少字段时隐藏且不报错。
+- 点击右上角“收藏夹”后，隐藏主匹配界面并整屏显示收藏夹列表；列表与详情均提供返回按钮，列表返回匹配界面，详情返回收藏夹列表。
+- **验收**:新分析结果含非空 learningPaths；主结果和收藏详情均显示学习路径；收藏夹不再追加在主界面下方。
+
+---
+
+## 6. 运行方式变化(给你自己)
+
+- 旧:`python3 -m http.server 8000` → `http://localhost:8000`
+- 新:在项目根目录 `npm install`(第一次)→ `node server/index.js` → `http://localhost:3000`
+- 任务 v2-1 完成后,让 Codex 顺手把 `start.command` 更新成启动 node 服务器。
+
+---
+
+## 7. 明确不在本期范围(勿提前做)
+
+- 第 2 期:接 Remotive/Adzuna 等合规 API 拉岗、每日定时(node-cron)、按简历排序、每日推送。
+- 第 3 期:邮箱授权 + 职位订阅邮件解析。
+- 数据库(暂用 JSON 文件)、用户系统、公开部署(部署时再处理 key、HTTPS、鉴权)。

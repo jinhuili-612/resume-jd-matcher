@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>简历匹配助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.9.0/mammoth.browser.min.js"></script>
+  </head>
+  <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <header class="border-b border-slate-200 bg-white/90 shadow-sm backdrop-blur">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+        <div class="flex items-center">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white shadow-sm">
+            简
+          </div>
+          <div class="ml-3">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">简历匹配助手</h1>
+            <p class="mt-0.5 text-sm text-slate-500">发现简历与目标岗位的匹配点</p>
+          </div>
+        </div>
+        <button id="favoritesToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-indigo-100">
+          收藏夹
+        </button>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <div id="matcherView">
+      <section class="mx-auto max-w-3xl text-center">
+        <p class="mb-3 text-sm font-semibold tracking-wide text-indigo-600">RESUME × JOB DESCRIPTION</p>
+        <h2 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">让简历更贴近心仪岗位</h2>
+        <p class="mt-4 text-base leading-7 text-slate-600">粘贴岗位描述和简历，快速了解你的匹配情况。</p>
+      </section>
+
+      <section class="mt-10 grid gap-6 md:grid-cols-2" aria-label="输入内容">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6">
+          <label for="jdInput" class="flex items-center gap-2 text-base font-semibold text-slate-800">
+            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-sm text-indigo-600">1</span>
+            岗位描述
+          </label>
+          <p class="mt-2 text-sm text-slate-500">粘贴职位要求、职责和技能要求</p>
+          <div class="mt-5 flex flex-col gap-3 sm:flex-row">
+            <input
+              id="jobUrlInput"
+              type="url"
+              class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+              placeholder="粘贴岗位链接（公开页面效果更佳）"
+            />
+            <button
+              id="fetchJobBtn"
+              type="button"
+              class="inline-flex shrink-0 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              抓取
+            </button>
+          </div>
+          <p id="fetchJobStatus" class="mt-2 text-sm text-slate-500" aria-live="polite">部分网站可能无法抓取，可随时手动粘贴 JD 文本。</p>
+          <textarea
+            id="jdInput"
+            class="mt-4 min-h-72 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+            placeholder="粘贴岗位描述 JD…"
+          ></textarea>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6">
+          <label for="resumeInput" class="flex items-center gap-2 text-base font-semibold text-slate-800">
+            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-sm text-indigo-600">2</span>
+            你的简历
+          </label>
+          <p class="mt-2 text-sm text-slate-500">粘贴个人经历、项目和技能</p>
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              id="uploadResumeBtn"
+              type="button"
+              class="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+            >
+              上传简历文件
+            </button>
+            <input id="resumeFileInput" type="file" accept=".pdf,.docx" class="sr-only" />
+            <span id="uploadStatus" class="text-sm text-slate-500" aria-live="polite">仅本地解析，不会上传文件</span>
+          </div>
+          <textarea
+            id="resumeInput"
+            class="mt-4 min-h-72 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+            placeholder="粘贴你的简历…"
+          ></textarea>
+        </div>
+      </section>
+
+      <div class="mt-8 flex justify-center">
+        <button
+          id="analyzeBtn"
+          type="button"
+          class="inline-flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 px-8 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200 active:scale-[0.98]"
+        >
+          开始分析
+        </button>
+      </div>
+      <div id="analysisProgress" class="mx-auto mt-5 hidden max-w-xl" role="progressbar" aria-label="分析进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="mb-2 flex items-center justify-between text-sm text-slate-500">
+          <span>正在分析简历与岗位匹配度…</span>
+          <span id="analysisProgressText">0%</span>
+        </div>
+        <div class="h-2.5 overflow-hidden rounded-full bg-slate-200">
+          <div id="analysisProgressBar" class="h-full w-0 rounded-full bg-indigo-500 transition-[width] duration-300 ease-out"></div>
+        </div>
+      </div>
+
+      <div id="result" class="hidden" aria-live="polite"></div>
+      </div>
+
+      <section id="favoritesPanel" class="hidden" aria-live="polite">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold tracking-wide text-indigo-600">FAVORITES</p>
+              <h2 class="mt-1 text-2xl font-bold text-slate-900">收藏夹</h2>
+            </div>
+            <button id="closeFavoritesBtn" type="button" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回匹配</button>
+          </div>
+          <div id="favoritesListView">
+            <p id="favoritesStatus" class="mt-4 text-sm text-slate-500"></p>
+            <div class="mt-5 overflow-x-auto">
+              <table class="min-w-full text-left text-sm">
+                <thead class="border-b border-slate-200 text-slate-500">
+                  <tr>
+                    <th class="px-3 py-3 font-medium">岗位标题</th>
+                    <th class="px-3 py-3 font-medium">匹配度</th>
+                    <th class="px-3 py-3 font-medium">收藏时间</th>
+                    <th class="px-3 py-3 font-medium"><span class="sr-only">操作</span></th>
+                  </tr>
+                </thead>
+                <tbody id="favoritesList" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="favoriteDetailView" class="hidden">
+            <button id="backToFavoritesBtn" type="button" class="mt-5 text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回收藏夹</button>
+            <div id="favoriteDetail" class="mt-4"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      async function analyze(jdText, resumeText) {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jdText, resumeText }),
+        });
+
+        const responseData = await response.json();
+        if (!response.ok) {
+          throw new Error(responseData.error || "analyze-request-failed");
+        }
+
+        return responseData;
+      }
+
+      const jdInput = document.getElementById("jdInput");
+      const jobUrlInput = document.getElementById("jobUrlInput");
+      const fetchJobBtn = document.getElementById("fetchJobBtn");
+      const fetchJobStatus = document.getElementById("fetchJobStatus");
+      const resumeInput = document.getElementById("resumeInput");
+      const analyzeBtn = document.getElementById("analyzeBtn");
+      const analysisProgress = document.getElementById("analysisProgress");
+      const analysisProgressBar = document.getElementById("analysisProgressBar");
+      const analysisProgressText = document.getElementById("analysisProgressText");
+      const result = document.getElementById("result");
+      const uploadResumeBtn = document.getElementById("uploadResumeBtn");
+      const resumeFileInput = document.getElementById("resumeFileInput");
+      const uploadStatus = document.getElementById("uploadStatus");
+      const favoritesToggleBtn = document.getElementById("favoritesToggleBtn");
+      const matcherView = document.getElementById("matcherView");
+      const favoritesPanel = document.getElementById("favoritesPanel");
+      const closeFavoritesBtn = document.getElementById("closeFavoritesBtn");
+      const favoritesListView = document.getElementById("favoritesListView");
+      const favoriteDetailView = document.getElementById("favoriteDetailView");
+      const favoritesStatus = document.getElementById("favoritesStatus");
+      const favoritesList = document.getElementById("favoritesList");
+      const backToFavoritesBtn = document.getElementById("backToFavoritesBtn");
+      const favoriteDetail = document.getElementById("favoriteDetail");
+      let analysisProgressTimer;
+      let currentJob = { title: "", url: "" };
+
+      function setFetchJobStatus(message, isError = false) {
+        fetchJobStatus.textContent = message;
+        fetchJobStatus.className = `mt-2 text-sm ${isError ? "text-red-600" : "text-slate-500"}`;
+      }
+
+      fetchJobBtn.addEventListener("click", async () => {
+        const url = jobUrlInput.value.trim();
+        if (!url) {
+          setFetchJobStatus("请先粘贴岗位链接。", true);
+          return;
+        }
+
+        fetchJobBtn.disabled = true;
+        fetchJobBtn.textContent = "抓取中…";
+        setFetchJobStatus("正在抓取岗位页面…");
+
+        try {
+          const response = await fetch("/api/fetch-job", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ url }),
+          });
+          const result = await response.json().catch(() => ({}));
+
+          if (!response.ok) {
+            throw new Error(result.error || "抓取岗位页面失败，请手动粘贴 JD 文本。");
+          }
+
+          jdInput.value = result.text;
+          currentJob = { title: result.title || "", url: result.url || "" };
+          setFetchJobStatus(result.title ? `已抓取：${result.title}` : "已抓取岗位正文，可继续编辑。");
+        } catch (error) {
+          const message = error instanceof Error && error.message ? error.message : "抓取失败，请手动粘贴 JD 文本。";
+          setFetchJobStatus(message, true);
+        } finally {
+          fetchJobBtn.disabled = false;
+          fetchJobBtn.textContent = "抓取";
+        }
+      });
+
+      function setAnalysisProgress(value) {
+        const progress = Math.min(100, Math.max(0, Math.round(value)));
+        analysisProgressBar.style.width = `${progress}%`;
+        analysisProgressText.textContent = `${progress}%`;
+        analysisProgress.setAttribute("aria-valuenow", progress);
+      }
+
+      function startAnalysisProgress() {
+        clearInterval(analysisProgressTimer);
+        setAnalysisProgress(0);
+        analysisProgress.classList.remove("hidden");
+        analysisProgress.offsetWidth;
+
+        let progress = 5;
+        setAnalysisProgress(progress);
+        analysisProgressTimer = setInterval(() => {
+          progress = Math.min(90, progress + Math.max(1, (90 - progress) * 0.1));
+          setAnalysisProgress(progress);
+          if (progress >= 90) {
+            clearInterval(analysisProgressTimer);
+          }
+        }, 300);
+      }
+
+      function hideAnalysisProgress() {
+        clearInterval(analysisProgressTimer);
+        analysisProgress.classList.add("hidden");
+        setAnalysisProgress(0);
+      }
+
+      async function completeAnalysisProgress() {
+        clearInterval(analysisProgressTimer);
+        setAnalysisProgress(100);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        hideAnalysisProgress();
+      }
+
+      function createTextElement(tagName, className, text) {
+        const element = document.createElement(tagName);
+        element.className = className;
+        element.textContent = text;
+        return element;
+      }
+
+      function setFavoritesStatus(message, isError = false) {
+        favoritesStatus.textContent = message;
+        favoritesStatus.className = `mt-4 text-sm ${isError ? "text-red-600" : "text-slate-500"}`;
+      }
+
+      function formatFavoriteTime(createdAt) {
+        const date = new Date(createdAt);
+        return Number.isNaN(date.getTime()) ? "时间未知" : date.toLocaleString("zh-CN");
+      }
+
+      function getMissingKeywords(analysis) {
+        return Array.isArray(analysis?.missingKeywords) ? analysis.missingKeywords.filter((keyword) => typeof keyword === "string" && keyword.trim()) : [];
+      }
+
+      function getSuggestions(analysis) {
+        return Array.isArray(analysis?.suggestions) ? analysis.suggestions.filter((suggestion) => suggestion && typeof suggestion === "object") : [];
+      }
+
+      function getLearningPaths(analysis) {
+        return Array.isArray(analysis?.learningPaths)
+          ? analysis.learningPaths.filter((item) => item && typeof item.skill === "string" && item.skill.trim() && typeof item.path === "string" && item.path.trim())
+          : [];
+      }
+
+      function createLearningPathsCard(learningPaths, className = "mt-6") {
+        if (learningPaths.length === 0) return null;
+
+        const card = document.createElement("section");
+        card.className = className;
+        card.append(createTextElement("h3", "text-base font-semibold text-slate-800", "学习路径"));
+        const list = document.createElement("div");
+        list.className = "mt-3 space-y-3";
+        learningPaths.forEach((learningPath) => {
+          const item = document.createElement("article");
+          item.className = "rounded-xl border border-emerald-200 bg-emerald-50/60 p-4";
+          item.append(
+            createTextElement("h4", "font-medium text-emerald-900", learningPath.skill.trim()),
+            createTextElement("p", "mt-2 text-sm leading-6 text-emerald-950", learningPath.path.trim()),
+          );
+          list.append(item);
+        });
+        card.append(list);
+        return card;
+      }
+
+      function showFavoritesList() {
+        favoriteDetail.replaceChildren();
+        favoriteDetailView.classList.add("hidden");
+        favoritesListView.classList.remove("hidden");
+      }
+
+      async function deleteFavorite(id, button) {
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/favorites/${encodeURIComponent(id)}`, { method: "DELETE" });
+          const deleteResult = await response.json();
+          if (!response.ok) {
+            throw new Error(deleteResult.error || "删除收藏失败。");
+          }
+          showFavoritesList();
+          await loadFavorites();
+        } catch (error) {
+          setFavoritesStatus(error.message || "删除收藏失败。", true);
+          button.disabled = false;
+        }
+      }
+
+      function renderFavoriteDetail(favorite) {
+        const analysis = favorite.analysis && typeof favorite.analysis === "object" ? favorite.analysis : {};
+        const detail = document.createElement("article");
+        detail.className = "rounded-xl border border-slate-200 p-4 sm:p-6";
+        detail.append(createTextElement("h3", "text-xl font-bold text-slate-900", favorite.jobTitle || "未命名岗位"));
+        if (favorite.jobUrl) {
+          const link = document.createElement("a");
+          link.className = "mt-2 block break-all text-sm text-indigo-700 underline";
+          link.href = favorite.jobUrl;
+          link.target = "_blank";
+          link.rel = "noreferrer";
+          link.textContent = favorite.jobUrl;
+          detail.append(link);
+        }
+        const summary = favorite.summary || (typeof analysis.summary === "string" ? analysis.summary : "暂无总评");
+        detail.append(createTextElement("p", "mt-5 border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3 text-base font-medium leading-7 text-indigo-950", `“${summary}”`));
+
+        const scoreCard = document.createElement("section");
+        scoreCard.className = "mt-6 rounded-xl bg-slate-50 p-5";
+        scoreCard.append(
+          createTextElement("h4", "text-base font-semibold text-slate-800", "匹配度"),
+          createTextElement("p", "mt-2 text-4xl font-bold tracking-tight text-slate-900", `${favorite.matchScore}`),
+          createTextElement("p", "mt-1 text-sm text-slate-500", "满分 100 分"),
+        );
+        detail.append(scoreCard);
+
+        const modules = Array.isArray(analysis.modules) ? analysis.modules.filter((module) => module && typeof module === "object") : [];
+        if (modules.length > 0) {
+          const modulesCard = document.createElement("section");
+          modulesCard.className = "mt-6";
+          modulesCard.append(createTextElement("h4", "text-base font-semibold text-slate-800", "模块匹配度"));
+          const list = document.createElement("div");
+          list.className = "mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200";
+          modules.forEach((module) => {
+            const score = Number.isFinite(module.score) ? Math.min(100, Math.max(0, module.score)) : 0;
+            const row = document.createElement("div");
+            row.className = "grid gap-2 px-4 py-4 sm:grid-cols-[10rem_4rem_1fr] sm:items-center sm:gap-4";
+            row.append(
+              createTextElement("p", "font-medium text-slate-800", module.name || "未命名模块"),
+              createTextElement("span", "font-semibold text-indigo-700", `${score} 分`),
+              createTextElement("p", "text-sm leading-6 text-slate-600", module.comment || "暂无点评"),
+            );
+            list.append(row);
+          });
+          modulesCard.append(list);
+          detail.append(modulesCard);
+        }
+
+        const missingKeywords = getMissingKeywords(analysis);
+        if (missingKeywords.length > 0) {
+          const keywordsCard = document.createElement("section");
+          keywordsCard.className = "mt-6";
+          keywordsCard.append(createTextElement("h4", "text-base font-semibold text-slate-800", "缺失技能"));
+          const tags = document.createElement("div");
+          tags.className = "mt-3 flex flex-wrap gap-2";
+          missingKeywords.forEach((keyword) => tags.append(createTextElement("span", "rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200", keyword)));
+          keywordsCard.append(tags);
+          detail.append(keywordsCard);
+        }
+
+        const suggestions = getSuggestions(analysis);
+        if (suggestions.length > 0) {
+          const suggestionsCard = document.createElement("section");
+          suggestionsCard.className = "mt-6";
+          suggestionsCard.append(createTextElement("h4", "text-base font-semibold text-slate-800", "改写建议"));
+          const list = document.createElement("div");
+          list.className = "mt-3 space-y-3";
+          suggestions.forEach((suggestion) => {
+            const item = document.createElement("article");
+            item.className = "rounded-xl border border-slate-200 p-4";
+            item.append(
+              createTextElement("p", "text-sm text-slate-500", `原句：${suggestion.original || "暂无"}`),
+              createTextElement("p", "mt-2 font-medium leading-6 text-indigo-700", `改写后：${suggestion.improved || "暂无"}`),
+              createTextElement("p", "mt-2 text-sm leading-6 text-slate-500", `理由：${suggestion.reason || "暂无"}`),
+            );
+            list.append(item);
+          });
+          suggestionsCard.append(list);
+          detail.append(suggestionsCard);
+        }
+
+        const learningPathsCard = createLearningPathsCard(getLearningPaths(analysis), "mt-6");
+        if (learningPathsCard) detail.append(learningPathsCard);
+        favoriteDetail.replaceChildren(detail);
+        favoritesListView.classList.add("hidden");
+        favoriteDetailView.classList.remove("hidden");
+      }
+
+      async function loadFavorites() {
+        setFavoritesStatus("正在加载收藏夹…");
+        favoritesList.replaceChildren();
+
+        try {
+          const response = await fetch("/api/favorites");
+          const favorites = await response.json();
+          if (!response.ok) throw new Error(favorites.error || "加载收藏夹失败。");
+          if (favorites.length === 0) {
+            setFavoritesStatus("还没有收藏，完成分析后可将结果保存到这里。");
+            return;
+          }
+
+          setFavoritesStatus(`共 ${favorites.length} 项收藏`);
+          favorites.forEach((favorite) => {
+            const row = document.createElement("tr");
+            row.className = "bg-white";
+            const titleCell = document.createElement("td");
+            titleCell.className = "px-3 py-4";
+            const titleButton = document.createElement("button");
+            titleButton.type = "button";
+            titleButton.className = "text-left font-medium text-indigo-700 hover:text-indigo-900 hover:underline";
+            titleButton.textContent = favorite.jobTitle || "未命名岗位";
+            titleButton.addEventListener("click", () => renderFavoriteDetail(favorite));
+            titleCell.append(titleButton);
+            const scoreCell = createTextElement("td", "whitespace-nowrap px-3 py-4 font-semibold text-slate-800", `${favorite.matchScore} 分`);
+            const timeCell = createTextElement("td", "whitespace-nowrap px-3 py-4 text-slate-500", formatFavoriteTime(favorite.createdAt));
+            const actionCell = document.createElement("td");
+            actionCell.className = "px-3 py-4 text-right";
+            const deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.className = "rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-70";
+            deleteBtn.textContent = "删除";
+            deleteBtn.addEventListener("click", () => deleteFavorite(favorite.id, deleteBtn));
+            actionCell.append(deleteBtn);
+            row.append(titleCell, scoreCell, timeCell, actionCell);
+            favoritesList.append(row);
+          });
+        } catch (error) {
+          setFavoritesStatus(error.message || "加载收藏夹失败。", true);
+        }
+      }
+
+      function showFavorites() {
+        matcherView.classList.add("hidden");
+        favoritesPanel.classList.remove("hidden");
+        showFavoritesList();
+        loadFavorites();
+      }
+
+      function showMatcher() {
+        favoritesPanel.classList.add("hidden");
+        matcherView.classList.remove("hidden");
+      }
+
+      favoritesToggleBtn.addEventListener("click", showFavorites);
+      closeFavoritesBtn.addEventListener("click", showMatcher);
+      backToFavoritesBtn.addEventListener("click", showFavoritesList);
+
+      async function saveFavorite(analysis, saveButton, saveStatus) {
+        saveButton.disabled = true;
+        saveButton.textContent = "收藏中…";
+        saveStatus.textContent = "正在保存收藏…";
+
+        try {
+          const response = await fetch("/api/favorites", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              jobTitle: currentJob.title || "未命名岗位",
+              jobUrl: currentJob.url || "",
+              jdText: jdInput.value.trim(),
+              matchScore: analysis.matchScore,
+              summary: analysis.summary || "",
+              analysis,
+            }),
+          });
+          const savedFavorite = await response.json();
+          if (!response.ok) {
+            throw new Error(savedFavorite.error || "保存收藏失败。");
+          }
+
+          saveStatus.className = "mt-3 text-sm text-emerald-700";
+          saveStatus.textContent = "已收藏，可在收藏夹中查看。";
+          saveButton.textContent = "已收藏";
+        } catch (error) {
+          saveStatus.className = "mt-3 text-sm text-red-600";
+          saveStatus.textContent = error.message || "保存收藏失败。";
+          saveButton.disabled = false;
+          saveButton.textContent = "收藏";
+        }
+      }
+
+      function renderResult(analysis) {
+        const progressColor =
+          analysis.matchScore < 50
+            ? "bg-red-500"
+            : analysis.matchScore <= 75
+              ? "bg-amber-400"
+              : "bg-emerald-500";
+        const matchLevel =
+          analysis.matchScore < 50
+            ? {
+                label: "匹配度较低",
+                description: "简历与岗位要求存在较大差距，建议针对岗位重点调整。",
+                badgeClass: "bg-red-100 text-red-700",
+              }
+            : analysis.matchScore <= 75
+              ? {
+                  label: "部分匹配",
+                  description: "简历已具备部分要求，建议补充关键技能和成果。",
+                  badgeClass: "bg-amber-100 text-amber-700",
+                }
+              : {
+                  label: "高度匹配",
+                  description: "简历与岗位要求高度契合，可重点突出相关经验。",
+                  badgeClass: "bg-emerald-100 text-emerald-700",
+                };
+
+        const container = document.createElement("section");
+        container.className = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8";
+        container.append(
+          createTextElement("p", "text-sm font-semibold tracking-wide text-indigo-600", "分析结果"),
+          createTextElement("h2", "mt-2 text-2xl font-bold text-slate-900", "你的简历匹配情况"),
+        );
+        const summary = typeof analysis.summary === "string" ? analysis.summary.trim() : "";
+        if (summary) {
+          container.append(createTextElement("p", "mt-5 border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3 text-lg font-medium leading-8 text-indigo-950", `“${summary}”`));
+        }
+        const favoriteActions = document.createElement("div");
+        favoriteActions.className = "mt-5 flex flex-wrap items-center gap-3";
+        const saveFavoriteBtn = document.createElement("button");
+        saveFavoriteBtn.type = "button";
+        saveFavoriteBtn.className = "rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70";
+        saveFavoriteBtn.textContent = "收藏";
+        const saveFavoriteStatus = createTextElement("p", "text-sm text-slate-500", "");
+        saveFavoriteBtn.addEventListener("click", () => saveFavorite(analysis, saveFavoriteBtn, saveFavoriteStatus));
+        favoriteActions.append(saveFavoriteBtn, saveFavoriteStatus);
+        container.append(favoriteActions);
+
+        const scoreCard = document.createElement("div");
+        scoreCard.className = "mt-7 rounded-xl bg-slate-50 p-5";
+        scoreCard.append(createTextElement("h3", "text-base font-semibold text-slate-800", "匹配度"));
+        const scoreRow = document.createElement("div");
+        scoreRow.className = "mt-3 flex items-end justify-between gap-4";
+        scoreRow.append(
+          createTextElement("p", "text-5xl font-bold tracking-tight text-slate-900", `${analysis.matchScore}`),
+          createTextElement("span", "mb-1 text-sm text-slate-500", "满分 100 分"),
+        );
+        const scoreDescription = document.createElement("div");
+        scoreDescription.className = "mt-3 flex flex-wrap items-center gap-2";
+        scoreDescription.append(
+          createTextElement("span", `rounded-full px-3 py-1 text-sm font-semibold ${matchLevel.badgeClass}`, matchLevel.label),
+          createTextElement("span", "text-sm text-slate-600", matchLevel.description),
+        );
+        const progressTrack = document.createElement("div");
+        progressTrack.className = "mt-4 h-3 overflow-hidden rounded-full bg-slate-200";
+        const progressBar = document.createElement("div");
+        progressBar.className = `h-full rounded-full transition-all duration-500 ${progressColor}`;
+        progressBar.style.width = `${analysis.matchScore}%`;
+        progressTrack.append(progressBar);
+        scoreCard.append(scoreRow, scoreDescription, progressTrack);
+
+        const modules = Array.isArray(analysis.modules) ? analysis.modules.filter((module) => module && typeof module === "object") : [];
+        const modulesCard = document.createElement("div");
+        if (modules.length > 0) {
+          modulesCard.className = "mt-6";
+          modulesCard.append(createTextElement("h3", "text-base font-semibold text-slate-800", "模块匹配度"));
+          const moduleList = document.createElement("div");
+          moduleList.className = "mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200";
+
+          modules.forEach((module) => {
+            const moduleScore = Number.isFinite(module.score) ? Math.min(100, Math.max(0, module.score)) : 0;
+            const moduleRow = document.createElement("div");
+            moduleRow.className = "grid gap-2 px-4 py-4 sm:grid-cols-[11rem_10rem_1fr] sm:items-center sm:gap-4";
+            const moduleName = document.createElement("div");
+            moduleName.className = "flex flex-wrap items-center gap-2";
+            moduleName.append(
+              createTextElement("p", "font-medium text-slate-800", module.name || "未命名模块"),
+              createTextElement("span", "rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700", `${Number.isFinite(module.weight) ? module.weight : 0}%`),
+            );
+            moduleRow.append(moduleName);
+
+            const moduleScoreWrap = document.createElement("div");
+            moduleScoreWrap.className = "flex items-center gap-2";
+            const moduleTrack = document.createElement("div");
+            moduleTrack.className = "h-2 flex-1 overflow-hidden rounded-full bg-slate-200";
+            const moduleBar = document.createElement("div");
+            moduleBar.className = "h-full rounded-full bg-indigo-500";
+            moduleBar.style.width = `${moduleScore}%`;
+            moduleTrack.append(moduleBar);
+            moduleScoreWrap.append(
+              moduleTrack,
+              createTextElement("span", "w-8 text-right text-sm font-semibold text-indigo-700", `${moduleScore}`),
+            );
+            moduleRow.append(
+              moduleScoreWrap,
+              createTextElement("p", "text-sm leading-6 text-slate-600", module.comment || "暂无点评"),
+            );
+            moduleList.append(moduleRow);
+          });
+
+          modulesCard.append(moduleList);
+        }
+
+        const missingKeywords = getMissingKeywords(analysis);
+        const keywordsCard = document.createElement("div");
+        keywordsCard.className = "mt-6";
+        keywordsCard.append(createTextElement("h3", "text-base font-semibold text-slate-800", "缺失关键词"));
+        const keywordList = document.createElement("div");
+        keywordList.className = "mt-3 flex flex-wrap gap-2";
+        if (missingKeywords.length === 0) {
+          keywordList.append(createTextElement("p", "text-sm text-slate-500", "无明显缺失，很棒 🎉"));
+        } else {
+          missingKeywords.forEach((keyword) => {
+            keywordList.append(createTextElement("span", "rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200", keyword));
+          });
+        }
+        keywordsCard.append(keywordList);
+
+        const learningPathsCard = createLearningPathsCard(getLearningPaths(analysis));
+        const suggestions = getSuggestions(analysis);
+        const suggestionsCard = document.createElement("div");
+        suggestionsCard.className = "mt-8 border-t border-slate-200 pt-7";
+        suggestionsCard.append(createTextElement("h3", "text-base font-semibold text-slate-800", "改写建议"));
+        const suggestionList = document.createElement("div");
+        suggestionList.className = "mt-4 space-y-4";
+        if (suggestions.length === 0) {
+          suggestionList.append(createTextElement("p", "text-sm text-slate-500", "暂无改写建议"));
+        } else {
+          suggestions.forEach((suggestion) => {
+            const card = document.createElement("article");
+            card.className = "rounded-xl border border-slate-200 p-4 sm:p-5";
+            card.append(
+              createTextElement("p", "text-sm text-slate-500", `原句：${suggestion.original}`),
+              createTextElement("p", "mt-3 font-medium leading-7 text-indigo-700", `改写后：${suggestion.improved}`),
+              createTextElement("p", "mt-3 text-sm leading-6 text-slate-500", `理由：${suggestion.reason}`),
+            );
+            suggestionList.append(card);
+          });
+        }
+        suggestionsCard.append(suggestionList);
+
+        container.append(scoreCard);
+        if (modules.length > 0) {
+          container.append(modulesCard);
+        }
+        container.append(keywordsCard, suggestionsCard);
+        if (learningPathsCard) {
+          container.append(learningPathsCard);
+        }
+        result.replaceChildren(container);
+        result.classList.remove("hidden");
+        result.classList.add("mt-12");
+      }
+
+      function setUploadStatus(message, isError = false) {
+        uploadStatus.textContent = message;
+        uploadStatus.className = isError ? "text-sm text-red-600" : "text-sm text-slate-500";
+      }
+
+      async function extractPdfText(file) {
+        const data = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data, disableWorker: true }).promise;
+        const pages = [];
+
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+          const page = await pdf.getPage(pageNumber);
+          const textContent = await page.getTextContent();
+          pages.push(textContent.items.map((item) => item.str).join(" "));
+        }
+
+        return pages.join("\n\n").trim();
+      }
+
+      async function extractDocxText(file) {
+        const arrayBuffer = await file.arrayBuffer();
+        const { value } = await mammoth.extractRawText({ arrayBuffer });
+        return value.trim();
+      }
+
+      uploadResumeBtn.addEventListener("click", () => {
+        resumeFileInput.click();
+      });
+
+      resumeFileInput.addEventListener("change", async () => {
+        const [file] = resumeFileInput.files;
+        if (!file) return;
+
+        const extension = file.name.split(".").pop().toLowerCase();
+        if (extension !== "pdf" && extension !== "docx") {
+          setUploadStatus("仅支持 PDF 或 Word（.docx）格式的简历文件。", true);
+          resumeFileInput.value = "";
+          return;
+        }
+
+        setUploadStatus("解析中…");
+
+        try {
+          const text = extension === "pdf" ? await extractPdfText(file) : await extractDocxText(file);
+          if (!text) {
+            throw new Error("empty-text");
+          }
+
+          resumeInput.value = text;
+          setUploadStatus("解析完成，内容已写入简历输入框，可继续编辑。");
+        } catch (error) {
+          setUploadStatus("文件无法解析，请确认文件未损坏且包含可提取的文本。", true);
+        } finally {
+          resumeFileInput.value = "";
+        }
+      });
+
+      analyzeBtn.addEventListener("click", async () => {
+        const jdText = jdInput.value.trim();
+        const resumeText = resumeInput.value.trim();
+
+        if (!jdText || !resumeText) {
+          alert("请先填写 JD 和简历");
+          return;
+        }
+
+        analyzeBtn.disabled = true;
+        analyzeBtn.textContent = "分析中…";
+        analyzeBtn.classList.add("cursor-not-allowed", "opacity-70");
+        startAnalysisProgress();
+
+        try {
+          const analysis = await analyze(jdText, resumeText);
+          await completeAnalysisProgress();
+          renderResult(analysis);
+          result.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (error) {
+          hideAnalysisProgress();
+          alert(error.message || "分析失败，请稍后重试。");
+        } finally {
+          analyzeBtn.disabled = false;
+          analyzeBtn.textContent = "开始分析";
+          analyzeBtn.classList.remove("cursor-not-allowed", "opacity-70");
+        }
+      });
+    </script>
+  </body>
+</html>
