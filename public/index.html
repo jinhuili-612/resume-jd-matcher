@@ -144,6 +144,25 @@
       </section>
     </main>
 
+    <aside id="chatPanel" class="fixed bottom-5 right-5 z-50 hidden w-[calc(100%-2.5rem)] max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl" aria-label="学习助手">
+      <div class="flex items-center justify-between border-b border-slate-200 bg-indigo-50 px-4 py-3">
+        <div>
+          <h2 class="font-semibold text-slate-900">学习助手</h2>
+          <p id="chatSkillLabel" class="mt-0.5 text-xs text-indigo-700"></p>
+        </div>
+        <button id="closeChatBtn" type="button" class="rounded-md px-2 py-1 text-lg leading-none text-slate-500 hover:bg-white hover:text-slate-900" aria-label="关闭学习助手">×</button>
+      </div>
+      <div id="chatMessages" class="max-h-80 space-y-3 overflow-y-auto p-4" aria-live="polite"></div>
+      <form id="chatForm" class="border-t border-slate-200 p-3">
+        <label for="chatInput" class="sr-only">继续追问</label>
+        <div class="flex gap-2">
+          <textarea id="chatInput" rows="2" class="min-w-0 flex-1 resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="继续追问…"></textarea>
+          <button id="chatSendBtn" type="submit" class="self-end rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">发送</button>
+        </div>
+        <p id="chatError" class="mt-2 hidden text-sm text-red-600"></p>
+      </form>
+    </aside>
+
     <script>
       async function analyze(jdText, resumeText) {
         const response = await fetch("/api/analyze", {
@@ -183,8 +202,98 @@
       const favoritesList = document.getElementById("favoritesList");
       const backToFavoritesBtn = document.getElementById("backToFavoritesBtn");
       const favoriteDetail = document.getElementById("favoriteDetail");
+      const chatPanel = document.getElementById("chatPanel");
+      const chatSkillLabel = document.getElementById("chatSkillLabel");
+      const chatMessages = document.getElementById("chatMessages");
+      const chatForm = document.getElementById("chatForm");
+      const chatInput = document.getElementById("chatInput");
+      const chatSendBtn = document.getElementById("chatSendBtn");
+      const chatError = document.getElementById("chatError");
+      const closeChatBtn = document.getElementById("closeChatBtn");
       let analysisProgressTimer;
       let currentJob = { title: "", url: "" };
+      let chatHistory = [];
+      let chatIsSending = false;
+      let chatSession = 0;
+
+      function appendChatMessage(role, content, isPending = false) {
+        const message = document.createElement("div");
+        message.className = role === "user"
+          ? "ml-8 rounded-xl bg-indigo-600 px-3 py-2 text-sm leading-6 text-white"
+          : "mr-8 rounded-xl bg-slate-100 px-3 py-2 text-sm leading-6 text-slate-800";
+        message.textContent = content;
+        if (isPending) message.dataset.pending = "true";
+        chatMessages.append(message);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        return message;
+      }
+
+      function setChatError(message = "") {
+        chatError.textContent = message;
+        chatError.classList.toggle("hidden", !message);
+      }
+
+      async function sendChatMessage(content) {
+        if (chatIsSending) return;
+        const requestSession = chatSession;
+        chatIsSending = true;
+        chatSendBtn.disabled = true;
+        chatInput.disabled = true;
+        setChatError();
+        chatHistory.push({ role: "user", content });
+        appendChatMessage("user", content);
+        const pendingMessage = appendChatMessage("assistant", "回复中…", true);
+
+        try {
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ messages: chatHistory }),
+          });
+          const responseData = await response.json().catch(() => ({}));
+          if (!response.ok || typeof responseData.reply !== "string") {
+            throw new Error(responseData.error || "助手回复失败，请稍后重试。");
+          }
+          if (requestSession !== chatSession) return;
+          pendingMessage.textContent = responseData.reply;
+          delete pendingMessage.dataset.pending;
+          chatHistory.push({ role: "assistant", content: responseData.reply });
+        } catch (error) {
+          if (requestSession !== chatSession) return;
+          pendingMessage.remove();
+          chatHistory.pop();
+          setChatError(error.message || "助手回复失败，请稍后重试。");
+        } finally {
+          if (requestSession !== chatSession) return;
+          chatIsSending = false;
+          chatSendBtn.disabled = false;
+          chatInput.disabled = false;
+          chatInput.focus();
+        }
+      }
+
+      function openSkillChat(skill) {
+        const normalizedSkill = skill.trim();
+        chatSession += 1;
+        chatIsSending = false;
+        chatHistory = [];
+        chatMessages.replaceChildren();
+        setChatError();
+        chatInput.value = "";
+        chatSkillLabel.textContent = `正在补足：${normalizedSkill}`;
+        chatPanel.classList.remove("hidden");
+        sendChatMessage(`我要补足【${normalizedSkill}】,请给我具体学习路径和入门建议`);
+      }
+
+      function createMissingSkillButton(keyword) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-100";
+        button.textContent = keyword;
+        button.title = `向学习助手咨询 ${keyword}`;
+        button.addEventListener("click", () => openSkillChat(keyword));
+        return button;
+      }
 
       function setFetchJobStatus(message, isError = false) {
         fetchJobStatus.textContent = message;
@@ -392,7 +501,7 @@
           keywordsCard.append(createTextElement("h4", "text-base font-semibold text-slate-800", "缺失技能"));
           const tags = document.createElement("div");
           tags.className = "mt-3 flex flex-wrap gap-2";
-          missingKeywords.forEach((keyword) => tags.append(createTextElement("span", "rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200", keyword)));
+          missingKeywords.forEach((keyword) => tags.append(createMissingSkillButton(keyword)));
           keywordsCard.append(tags);
           detail.append(keywordsCard);
         }
@@ -483,6 +592,14 @@
       favoritesToggleBtn.addEventListener("click", showFavorites);
       closeFavoritesBtn.addEventListener("click", showMatcher);
       backToFavoritesBtn.addEventListener("click", showFavoritesList);
+      closeChatBtn.addEventListener("click", () => chatPanel.classList.add("hidden"));
+      chatForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const question = chatInput.value.trim();
+        if (!question || chatIsSending) return;
+        chatInput.value = "";
+        sendChatMessage(question);
+      });
 
       async function saveFavorite(analysis, saveButton, saveStatus) {
         saveButton.disabled = true;
@@ -639,9 +756,7 @@
         if (missingKeywords.length === 0) {
           keywordList.append(createTextElement("p", "text-sm text-slate-500", "无明显缺失，很棒 🎉"));
         } else {
-          missingKeywords.forEach((keyword) => {
-            keywordList.append(createTextElement("span", "rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200", keyword));
-          });
+          missingKeywords.forEach((keyword) => keywordList.append(createMissingSkillButton(keyword)));
         }
         keywordsCard.append(keywordList);
 

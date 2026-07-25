@@ -134,3 +134,45 @@ export async function analyzeWithClaude(jdText, resumeText) {
   lastError.statusCode = 502;
   throw lastError;
 }
+
+export async function chatWithClaude(messages) {
+  const apiKey = process.env.CLAUDE_API_KEY;
+
+  if (!apiKey) {
+    const error = new Error('missing-api-key');
+    error.statusCode = 500;
+    throw error;
+  }
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 2048,
+        temperature: 0,
+        messages,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error('claude-request-failed');
+    }
+
+    const responseData = await response.json();
+    const reply = responseData.content?.find((item) => item?.type === 'text')?.text;
+    if (!reply) {
+      throw new Error('invalid-claude-response');
+    }
+
+    return reply;
+  } catch (error) {
+    error.statusCode = error.statusCode || 502;
+    throw error;
+  }
+}

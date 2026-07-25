@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import analyzeRouter from './routes/analyze.js';
 import fetchJobRouter from './routes/fetchJob.js';
 import favoritesRouter from './routes/favorites.js';
+import chatRouter from './routes/chat.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,6 +18,7 @@ app.use(express.json());
 app.use('/api', analyzeRouter);
 app.use('/api', fetchJobRouter);
 app.use('/api', favoritesRouter);
+app.use('/api', chatRouter);
 app.use(express.static(publicDirectory));
 
 app.listen(port, () => {

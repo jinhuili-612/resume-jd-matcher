@@ -46,6 +46,7 @@ resume-jd-matcher/
 │   ├── claude.js             # 封装调用 Claude 的函数(含预填、重试、temperature=0)
 │   ├── routes/
 │   │   ├── analyze.js        # POST /api/analyze
+│   │   ├── chat.js           # POST /api/chat，学习助手自由问答
 │   │   ├── fetchJob.js       # POST /api/fetch-job
 │   │   └── favorites.js      # GET/POST/DELETE /api/favorites
 │   └── data/
@@ -105,6 +106,7 @@ resume-jd-matcher/
 
 ### 4.4 接口约定
 - `POST /api/analyze` 入参 `{ jdText, resumeText }`,返回 **AnalysisResult**。
+- `POST /api/chat` 入参 `{ messages }`，其中 `messages` 是按顺序排列的 `{ role: "user" | "assistant", content: "非空文本" }` 对话历史，且最后一项必须为 user；调用 Claude 自由问答并返回 `{ "reply": "文本回复" }`。服务端复用 `server/claude.js` 的 API key 和 Messages API 请求方式，不要求 JSON 回复。
 - `POST /api/fetch-job` 入参 `{ url }`,返回 **FetchJobResult**。
 - `GET /api/favorites` 返回 `Favorite[]`(按 createdAt 倒序)。
 - `POST /api/favorites` 入参一个 Favorite(可不含 id/createdAt,由后端补),返回存好的 Favorite。
@@ -169,6 +171,12 @@ resume-jd-matcher/
 - 主结果区与收藏详情均在“改写建议”之后渲染学习路径；学习路径为空或旧收藏缺少字段时隐藏且不报错。
 - 点击右上角“收藏夹”后，隐藏主匹配界面并整屏显示收藏夹列表；列表与详情均提供返回按钮，列表返回匹配界面，详情返回收藏夹列表。
 - **验收**:新分析结果含非空 learningPaths；主结果和收藏详情均显示学习路径；收藏夹不再追加在主界面下方。
+
+**任务 v2-9:缺失技能点击 → 助手问答浮窗**
+- 建 `server/routes/chat.js` 并挂载 `POST /api/chat`：校验对话历史，调用 Claude 进行自由文本问答，返回 `{ reply }`；缺 key、上游失败或非法入参时以合适状态码返回 `{ error: "中文说明" }`。
+- 主结果区及收藏夹详情页的“缺失技能”标签均为可点击按钮。点击任一技能时，在不遮挡或阻塞主界面的可关闭浮窗中自动发送首问：`我要补足【技能】,请给我具体学习路径和入门建议`。
+- 浮窗显示问答历史，可继续多轮追问；请求期间显示“回复中…”，失败显示友好错误提示并允许再次追问。
+- **验收**:主结果和收藏详情的技能标签都能打开助手；首轮自动回复、多轮上下文和错误态均正常；关闭浮窗后主页面仍可继续操作。
 
 ---
 
