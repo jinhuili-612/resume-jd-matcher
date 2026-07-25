@@ -14,8 +14,8 @@ function createPrompt(jdText, resumeText) {
   "summary": "不超过 40 字的中文一句话总评，概括最关键的匹配亮点或最大短板",
   "learningPaths": [
     {
-      "skill": "缺失技能或能力名",
-      "path": "中文探索性入门建议，说明方向、关键概念与可尝试的学习方式，最多 3 句"
+      "skill": "强化学习",
+      "path": "从公开课入门，先搞懂 MDP 与 Q-learning，再用 Gymnasium 跑通一个小项目。"
     }
   ],
   "modules": [
@@ -40,7 +40,7 @@ matchScore 必须严格按公式 Math.round(技能匹配.score × 40% + 经验�
 
 语言规则：无论 JD 和简历使用中文还是英文，summary 一律用中文书写且不超过 40 字；modules 中每一项的 comment 一律用中文书写；suggestions 中每一项的 reason 一律用中文书写；learningPaths 中的 path 一律用中文书写；missingKeywords 和 learningPaths.skill 中的技术名词保留原文（例如 Kubernetes）；improved 改写句子必须与简历使用相同语言，英文简历请输出英文改写句，中文简历请输出中文改写句。
 
-learningPaths 必须返回非空数组，至少包含 1 项。针对最关键的缺失技能或能力 gap 生成 learningPaths；若整体匹配较好，则选择最值得继续深化的一项能力。每条 path 用 1–3 句给出中文探索性入门建议：包含学习方向、应先理解的关键概念，以及可尝试的学习方式或小练习；不要编造具体课程、证书或资源链接。
+必须返回非空的 learningPaths 数组，且必须包含 3–5 项。针对最关键的 3–5 个缺失技能或能力各给一条中文入门路径；若明显缺失不足 3 项，则补充最值得继续深化的相关能力。每条 path 用 1–3 句给出中文探索性入门建议：包含学习方向、应先理解的关键概念，以及可尝试的学习方式或小练习；不要编造具体课程、证书或资源链接。
 
 岗位描述（JD）：
 ---
