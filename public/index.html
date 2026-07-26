@@ -174,7 +174,19 @@
           <button id="closeChatBtn" type="button" class="rounded-md px-2 py-1 text-lg leading-none text-slate-500 hover:bg-white hover:text-slate-900" aria-label="关闭学习助手">×</button>
         </div>
       </div>
-      <div id="chatMessages" class="max-h-80 space-y-3 overflow-y-auto p-4" aria-live="polite"></div>
+      <div id="chatWorkspace" class="flex min-h-0">
+        <aside id="chatHistoryPanel" class="hidden w-64 shrink-0 border-r border-slate-200 bg-slate-50 p-3" aria-label="历史对话列表">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-800">历史对话</h3>
+            <button id="refreshChatsBtn" type="button" class="text-xs font-medium text-indigo-700 hover:text-indigo-900">刷新</button>
+          </div>
+          <p id="chatHistoryStatus" class="mt-3 text-xs text-slate-500"></p>
+          <div id="chatHistoryList" class="mt-3 space-y-2 overflow-y-auto"></div>
+        </aside>
+        <div id="chatCurrentPanel" class="flex min-w-0 flex-1 flex-col">
+          <div id="chatMessages" class="max-h-80 space-y-3 overflow-y-auto p-4" aria-live="polite"></div>
+        </div>
+      </div>
       <form id="chatForm" class="border-t border-slate-200 p-3">
         <label for="chatInput" class="sr-only">继续追问</label>
         <div class="flex gap-2">
@@ -227,6 +239,12 @@
       const chatPanel = document.getElementById("chatPanel");
       const chatSkillLabel = document.getElementById("chatSkillLabel");
       const chatMessages = document.getElementById("chatMessages");
+      const chatWorkspace = document.getElementById("chatWorkspace");
+      const chatCurrentPanel = document.getElementById("chatCurrentPanel");
+      const chatHistoryPanel = document.getElementById("chatHistoryPanel");
+      const chatHistoryList = document.getElementById("chatHistoryList");
+      const chatHistoryStatus = document.getElementById("chatHistoryStatus");
+      const refreshChatsBtn = document.getElementById("refreshChatsBtn");
       const chatForm = document.getElementById("chatForm");
       const chatInput = document.getElementById("chatInput");
       const chatSendBtn = document.getElementById("chatSendBtn");
@@ -239,6 +257,8 @@
       let chatIsSending = false;
       let chatSession = 0;
       let chatIsFullscreen = false;
+      let currentChat = null;
+      let savedChats = [];
 
       function renderAssistantMarkdown(content) {
         if (!window.marked) return content;
@@ -268,6 +288,121 @@
         chatError.classList.toggle("hidden", !message);
       }
 
+      function setChatHistoryStatus(message, isError = false) {
+        chatHistoryStatus.textContent = message;
+        chatHistoryStatus.className = `mt-3 text-xs ${isError ? "text-red-600" : "text-slate-500"}`;
+      }
+
+      function renderChatMessages(messages) {
+        chatMessages.replaceChildren();
+        messages.forEach((message) => appendChatMessage(message.role, message.content));
+      }
+
+      function renderChatHistoryList() {
+        chatHistoryList.replaceChildren();
+        if (savedChats.length === 0) {
+          setChatHistoryStatus("暂无历史对话，点击技能后会自动保存。 ");
+          return;
+        }
+
+        setChatHistoryStatus(`共 ${savedChats.length} 条对话`);
+        savedChats.forEach((chat) => {
+          const item = document.createElement("article");
+          item.className = `rounded-lg border p-3 transition ${currentChat?.id === chat.id ? "border-indigo-300 bg-indigo-50" : "border-slate-200 bg-white hover:border-indigo-200"}`;
+          const row = document.createElement("div");
+          row.className = "flex items-start justify-between gap-2";
+          const loadButton = document.createElement("button");
+          loadButton.type = "button";
+          loadButton.className = "min-w-0 flex-1 text-left";
+          loadButton.append(
+            createTextElement("p", "truncate text-sm font-medium text-slate-800", chat.skill),
+            createTextElement("p", "mt-1 text-xs text-slate-500", formatFavoriteTime(chat.updatedAt)),
+          );
+          loadButton.addEventListener("click", () => loadSavedChat(chat));
+          const deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "shrink-0 text-xs font-medium text-red-600 hover:text-red-800 disabled:opacity-60";
+          deleteButton.textContent = "删除";
+          deleteButton.addEventListener("click", () => deleteSavedChat(chat.id, deleteButton));
+          row.append(loadButton, deleteButton);
+          item.append(row);
+          chatHistoryList.append(item);
+        });
+      }
+
+      async function loadSavedChats() {
+        setChatHistoryStatus("正在加载历史对话…");
+        try {
+          const response = await fetch("/api/chats");
+          const chats = await response.json().catch(() => []);
+          if (!response.ok || !Array.isArray(chats)) throw new Error(chats.error || "加载历史对话失败。");
+          savedChats = chats;
+          renderChatHistoryList();
+        } catch (error) {
+          savedChats = [];
+          chatHistoryList.replaceChildren();
+          setChatHistoryStatus(error.message || "加载历史对话失败，请稍后重试。", true);
+        }
+      }
+
+      async function saveCurrentChat(session = chatSession) {
+        if (!currentChat || session !== chatSession) return null;
+        const chat = currentChat;
+        const response = await fetch("/api/chats", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: chat.id, skill: chat.skill, messages: chatHistory }),
+        });
+        const savedChat = await response.json().catch(() => ({}));
+        if (!response.ok || !savedChat.id) throw new Error(savedChat.error || "保存历史对话失败。");
+        if (session === chatSession && currentChat === chat) {
+          currentChat = savedChat;
+          const index = savedChats.findIndex((item) => item.id === savedChat.id);
+          if (index >= 0) savedChats.splice(index, 1);
+          savedChats.unshift(savedChat);
+          if (chatIsFullscreen) renderChatHistoryList();
+        }
+        return savedChat;
+      }
+
+      function loadSavedChat(chat) {
+        chatSession += 1;
+        chatIsSending = false;
+        chatSendBtn.disabled = false;
+        chatInput.disabled = false;
+        currentChat = chat;
+        chatHistory = Array.isArray(chat.messages) ? chat.messages.map((message) => ({ role: message.role, content: message.content })) : [];
+        chatSkillLabel.textContent = `正在补足：${chat.skill}`;
+        chatInput.value = "";
+        setChatError();
+        renderChatMessages(chatHistory);
+        renderChatHistoryList();
+      }
+
+      async function deleteSavedChat(id, button) {
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/chats/${encodeURIComponent(id)}`, { method: "DELETE" });
+          const deleteResult = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(deleteResult.error || "删除历史对话失败。");
+          savedChats = savedChats.filter((chat) => chat.id !== id);
+          if (currentChat?.id === id) {
+            chatSession += 1;
+            chatIsSending = false;
+            chatSendBtn.disabled = false;
+            chatInput.disabled = false;
+            currentChat = null;
+            chatHistory = [];
+            chatMessages.replaceChildren();
+            chatSkillLabel.textContent = "已删除当前对话";
+          }
+          renderChatHistoryList();
+        } catch (error) {
+          setChatHistoryStatus(error.message || "删除历史对话失败，请稍后重试。", true);
+          button.disabled = false;
+        }
+      }
+
       async function sendChatMessage(content) {
         if (chatIsSending) return;
         const requestSession = chatSession;
@@ -294,6 +429,13 @@
           pendingMessage.innerHTML = renderAssistantMarkdown(responseData.reply);
           delete pendingMessage.dataset.pending;
           chatHistory.push({ role: "assistant", content: responseData.reply });
+          try {
+            await saveCurrentChat(requestSession);
+          } catch (error) {
+            if (requestSession === chatSession) {
+              setChatError(error.message || "回复已完成，但历史对话保存失败。");
+            }
+          }
         } catch (error) {
           if (requestSession !== chatSession) return;
           pendingMessage.remove();
@@ -308,16 +450,28 @@
         }
       }
 
-      function openSkillChat(skill) {
+      async function openSkillChat(skill) {
         const normalizedSkill = skill.trim();
         chatSession += 1;
+        const newSession = chatSession;
         chatIsSending = false;
+        chatSendBtn.disabled = true;
+        chatInput.disabled = true;
         chatHistory = [];
+        currentChat = { id: "", skill: normalizedSkill, messages: [] };
         chatMessages.replaceChildren();
         setChatError();
         chatInput.value = "";
         chatSkillLabel.textContent = `正在补足：${normalizedSkill}`;
         chatPanel.classList.remove("hidden");
+        try {
+          await saveCurrentChat(newSession);
+        } catch (error) {
+          if (newSession === chatSession) {
+            setChatError(error.message || "新对话创建失败，将在回复后重试保存。");
+          }
+        }
+        if (newSession !== chatSession || chatPanel.classList.contains("hidden")) return;
         sendChatMessage(`我要补足【${normalizedSkill}】,请给我具体学习路径和入门建议`);
       }
 
@@ -332,11 +486,15 @@
         chatPanel.classList.toggle("h-[calc(100%-2rem)]", chatIsFullscreen);
         chatPanel.classList.toggle("flex", chatIsFullscreen);
         chatPanel.classList.toggle("flex-col", chatIsFullscreen);
+        chatWorkspace.classList.toggle("flex-1", chatIsFullscreen);
+        chatHistoryPanel.classList.toggle("hidden", !chatIsFullscreen);
+        chatCurrentPanel.classList.toggle("flex-1", chatIsFullscreen);
         chatMessages.classList.toggle("max-h-80", !chatIsFullscreen);
         chatMessages.classList.toggle("flex-1", chatIsFullscreen);
         chatMessages.classList.toggle("max-h-none", chatIsFullscreen);
         toggleChatFullscreenBtn.textContent = chatIsFullscreen ? "还原" : "全屏";
         toggleChatFullscreenBtn.setAttribute("aria-label", chatIsFullscreen ? "还原学习助手窗口" : "全屏显示学习助手");
+        if (chatIsFullscreen) loadSavedChats();
       }
 
       function createMissingSkillButton(keyword) {
@@ -648,6 +806,7 @@
       backToFavoritesBtn.addEventListener("click", showFavoritesList);
       closeChatBtn.addEventListener("click", () => chatPanel.classList.add("hidden"));
       toggleChatFullscreenBtn.addEventListener("click", toggleChatFullscreen);
+      refreshChatsBtn.addEventListener("click", loadSavedChats);
       chatForm.addEventListener("submit", (event) => {
         event.preventDefault();
         const question = chatInput.value.trim();

@@ -2,4 +2,5 @@
 config.js
 .env
 server/data/favorites.json
+server/data/chats.json
 node_modules/

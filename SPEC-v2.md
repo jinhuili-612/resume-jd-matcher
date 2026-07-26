@@ -47,10 +47,12 @@ resume-jd-matcher/
 │   ├── routes/
 │   │   ├── analyze.js        # POST /api/analyze
 │   │   ├── chat.js           # POST /api/chat，学习助手自由问答
+│   │   ├── chats.js          # GET/POST/DELETE /api/chats，对话持久化
 │   │   ├── fetchJob.js       # POST /api/fetch-job
 │   │   └── favorites.js      # GET/POST/DELETE /api/favorites
 │   └── data/
 │       └── favorites.json    # 收藏存储(初始为 [])
+│       └── chats.json        # 学习助手对话存储(初始为 [])
 ├── public/
 │   └── index.html            # 原前端,移入此处,去掉前端 key
 ├── .env                      # CLAUDE_API_KEY=...(gitignore,勿提交)
@@ -107,11 +109,28 @@ resume-jd-matcher/
 ### 4.4 接口约定
 - `POST /api/analyze` 入参 `{ jdText, resumeText }`,返回 **AnalysisResult**。
 - `POST /api/chat` 入参 `{ messages }`，其中 `messages` 是按顺序排列的 `{ role: "user" | "assistant", content: "非空文本" }` 对话历史，且最后一项必须为 user；调用 Claude 自由问答并返回 `{ "reply": "文本回复" }`。服务端复用 `server/claude.js` 的 API key 和 Messages API 请求方式，不要求 JSON 回复。
+- `GET /api/chats` 返回 `Chat[]`，按 `updatedAt` 倒序。
+- `POST /api/chats` 入参 `{ id?, skill, messages }`；不含有效 `id` 时新建，含已有 `id` 时更新该对话，返回保存后的 `Chat`。
+- `DELETE /api/chats/:id` 删除一条对话，返回 `{ ok: true }`。
 - `POST /api/fetch-job` 入参 `{ url }`,返回 **FetchJobResult**。
 - `GET /api/favorites` 返回 `Favorite[]`(按 createdAt 倒序)。
 - `POST /api/favorites` 入参一个 Favorite(可不含 id/createdAt,由后端补),返回存好的 Favorite。
 - `DELETE /api/favorites/:id` 删除,返回 `{ ok: true }`。
 - 所有接口出错时返回 `{ error: "中文说明" }` 且合适的 HTTP 状态码,前端友好提示、不崩溃。
+
+### 4.5 Chat(学习助手对话)
+```json
+{
+  "id": "字符串唯一 ID",
+  "skill": "Kubernetes",
+  "createdAt": "ISO 时间字符串",
+  "updatedAt": "ISO 时间字符串",
+  "messages": [
+    { "role": "user", "content": "我要补足【Kubernetes】,请给我具体学习路径和入门建议" },
+    { "role": "assistant", "content": "..." }
+  ]
+}
+```
 
 ---
 
@@ -183,6 +202,13 @@ resume-jd-matcher/
 - 浮窗右上角在关闭按钮旁提供“全屏/还原”切换。全屏状态下浮窗居中并留少量页面边距，消息区域随之扩展；再次点击恢复右下角小窗。
 - 主结果区“缺失关键词”标题旁显示浅色提示文字：`点击关键词可激活 AI 学习助手`。
 - **验收**:含标题、列表、粗体和围栏代码块的回复均正确排版；全屏与还原切换正常；关键词提示清晰且不影响既有点击交互。
+
+**任务 v2-11:学习助手对话保存**
+- 建 `server/routes/chats.js`，实现 `GET/POST/DELETE /api/chats`，读写 `server/data/chats.json`；文件不存在时初始化为 `[]`，并加入 `.gitignore`，不提交个人对话数据。
+- 每条 `Chat` 严格使用 `{ id, skill, createdAt, updatedAt, messages:[{role,content}] }` 契约；列表按 `updatedAt` 倒序，支持创建、更新和删除，并返回中文友好错误。
+- 学习助手小窗仅显示当前对话。全屏时为左右两栏：左侧历史对话列表显示技能名和更新时间，可刷新、加载或删除；右侧显示当前对话的既有气泡与 Markdown 渲染。
+- 点击缺失技能时新建对话；每完成一轮“用户发问 + 助手回复”后自动保存或更新当前对话。加载失败、空列表或删除失败均须有兜底提示且不影响继续使用。
+- **验收**:重启服务器后能从 `/api/chats` 看到并加载历史；新建、更新、删除对话均正常；小窗不展示侧栏，全屏展示侧栏。
 
 ---
 
