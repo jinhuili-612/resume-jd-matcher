@@ -3,4 +3,5 @@ config.js
 .env
 server/data/favorites.json
 server/data/chats.json
+server/data/profile.json
 node_modules/

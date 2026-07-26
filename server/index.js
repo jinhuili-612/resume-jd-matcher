@@ -7,6 +7,7 @@ import fetchJobRouter from './routes/fetchJob.js';
 import favoritesRouter from './routes/favorites.js';
 import chatRouter from './routes/chat.js';
 import chatsRouter from './routes/chats.js';
+import profileRouter from './routes/profile.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,6 +22,7 @@ app.use('/api', fetchJobRouter);
 app.use('/api', favoritesRouter);
 app.use('/api', chatRouter);
 app.use('/api', chatsRouter);
+app.use('/api', profileRouter);
 app.use(express.static(publicDirectory));
 
 app.listen(port, () => {

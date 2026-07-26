@@ -39,9 +39,14 @@
             <p class="mt-0.5 text-sm text-slate-500">发现简历与目标岗位的匹配点</p>
           </div>
         </div>
-        <button id="favoritesToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-indigo-100">
-          收藏夹
-        </button>
+        <div class="flex items-center gap-2">
+          <button id="profileToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-indigo-100">
+            我的简历
+          </button>
+          <button id="favoritesToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-indigo-100">
+            收藏夹
+          </button>
+        </div>
       </div>
     </header>
 
@@ -161,6 +166,31 @@
           </div>
         </div>
       </section>
+
+      <section id="profilePanel" class="hidden" aria-live="polite">
+        <div class="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold tracking-wide text-indigo-600">MY RESUME</p>
+              <h2 class="mt-1 text-2xl font-bold text-slate-900">我的简历</h2>
+              <p class="mt-2 text-sm text-slate-500">保存一份默认简历，后续分析会自动填入，仍可在主界面临时修改。</p>
+            </div>
+            <button id="closeProfileBtn" type="button" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回匹配</button>
+          </div>
+          <div class="mt-6 flex flex-wrap items-center gap-3">
+            <button id="uploadProfileResumeBtn" type="button" class="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus:ring-4 focus:ring-indigo-100">
+              上传简历文件
+            </button>
+            <input id="profileResumeFileInput" type="file" accept=".pdf,.docx" class="sr-only" />
+            <span id="profileUploadStatus" class="text-sm text-slate-500" aria-live="polite">仅本地解析，不会上传文件</span>
+          </div>
+          <textarea id="profileResumeInput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100" placeholder="粘贴你的默认简历…"></textarea>
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <button id="saveProfileBtn" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">保存默认简历</button>
+            <p id="profileStatus" class="text-sm text-slate-500" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
     </main>
 
     <aside id="chatPanel" class="fixed bottom-5 right-5 z-50 hidden w-[calc(100%-2.5rem)] max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl" aria-label="学习助手">
@@ -227,8 +257,17 @@
       const resumeFileInput = document.getElementById("resumeFileInput");
       const uploadStatus = document.getElementById("uploadStatus");
       const favoritesToggleBtn = document.getElementById("favoritesToggleBtn");
+      const profileToggleBtn = document.getElementById("profileToggleBtn");
       const matcherView = document.getElementById("matcherView");
       const favoritesPanel = document.getElementById("favoritesPanel");
+      const profilePanel = document.getElementById("profilePanel");
+      const closeProfileBtn = document.getElementById("closeProfileBtn");
+      const profileResumeInput = document.getElementById("profileResumeInput");
+      const uploadProfileResumeBtn = document.getElementById("uploadProfileResumeBtn");
+      const profileResumeFileInput = document.getElementById("profileResumeFileInput");
+      const profileUploadStatus = document.getElementById("profileUploadStatus");
+      const saveProfileBtn = document.getElementById("saveProfileBtn");
+      const profileStatus = document.getElementById("profileStatus");
       const closeFavoritesBtn = document.getElementById("closeFavoritesBtn");
       const favoritesListView = document.getElementById("favoritesListView");
       const favoriteDetailView = document.getElementById("favoriteDetailView");
@@ -791,6 +830,7 @@
 
       function showFavorites() {
         matcherView.classList.add("hidden");
+        profilePanel.classList.add("hidden");
         favoritesPanel.classList.remove("hidden");
         showFavoritesList();
         loadFavorites();
@@ -798,12 +838,86 @@
 
       function showMatcher() {
         favoritesPanel.classList.add("hidden");
+        profilePanel.classList.add("hidden");
         matcherView.classList.remove("hidden");
       }
 
+      function setProfileStatus(message, isError = false) {
+        profileStatus.textContent = message;
+        profileStatus.className = `text-sm ${isError ? "text-red-600" : "text-slate-500"}`;
+      }
+
+      function setProfileUploadStatus(message, isError = false) {
+        profileUploadStatus.textContent = message;
+        profileUploadStatus.className = isError ? "text-sm text-red-600" : "text-sm text-slate-500";
+      }
+
+      async function loadProfile(fillMainResume = false) {
+        try {
+          const response = await fetch("/api/profile");
+          const profile = await response.json().catch(() => ({}));
+          if (!response.ok || typeof profile.resumeText !== "string") {
+            throw new Error(profile.error || "读取我的简历失败。");
+          }
+          profileResumeInput.value = profile.resumeText;
+          if (fillMainResume && profile.resumeText.trim()) {
+            resumeInput.value = profile.resumeText;
+          }
+          if (profile.updatedAt) {
+            setProfileStatus(`上次保存：${formatFavoriteTime(profile.updatedAt)}`);
+          } else {
+            setProfileStatus("还没有保存默认简历。");
+          }
+        } catch (error) {
+          if (!fillMainResume) setProfileStatus(error.message || "读取我的简历失败，请稍后重试。", true);
+        }
+      }
+
+      function showProfile() {
+        matcherView.classList.add("hidden");
+        favoritesPanel.classList.add("hidden");
+        profilePanel.classList.remove("hidden");
+        setProfileStatus("正在加载我的简历…");
+        loadProfile();
+      }
+
+      async function saveProfile() {
+        const resumeText = profileResumeInput.value.trim();
+        if (!resumeText) {
+          setProfileStatus("请先粘贴或上传简历文本。", true);
+          return;
+        }
+
+        saveProfileBtn.disabled = true;
+        saveProfileBtn.textContent = "保存中…";
+        setProfileStatus("正在保存默认简历…");
+        try {
+          const response = await fetch("/api/profile", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ resumeText }),
+          });
+          const profile = await response.json().catch(() => ({}));
+          if (!response.ok || typeof profile.resumeText !== "string") {
+            throw new Error(profile.error || "保存我的简历失败。");
+          }
+          profileResumeInput.value = profile.resumeText;
+          resumeInput.value = profile.resumeText;
+          setProfileStatus(`已保存，${formatFavoriteTime(profile.updatedAt)} 后会自动填入分析框。`);
+        } catch (error) {
+          setProfileStatus(error.message || "保存我的简历失败，请稍后重试。", true);
+        } finally {
+          saveProfileBtn.disabled = false;
+          saveProfileBtn.textContent = "保存默认简历";
+        }
+      }
+
       favoritesToggleBtn.addEventListener("click", showFavorites);
+      profileToggleBtn.addEventListener("click", showProfile);
       closeFavoritesBtn.addEventListener("click", showMatcher);
+      closeProfileBtn.addEventListener("click", showMatcher);
       backToFavoritesBtn.addEventListener("click", showFavoritesList);
+      saveProfileBtn.addEventListener("click", saveProfile);
       closeChatBtn.addEventListener("click", () => chatPanel.classList.add("hidden"));
       toggleChatFullscreenBtn.addEventListener("click", toggleChatFullscreen);
       refreshChatsBtn.addEventListener("click", loadSavedChats);
@@ -1041,6 +1155,14 @@
         return value.trim();
       }
 
+      async function extractResumeText(file) {
+        const extension = file.name.split(".").pop().toLowerCase();
+        if (extension !== "pdf" && extension !== "docx") {
+          throw new Error("unsupported-file");
+        }
+        return extension === "pdf" ? extractPdfText(file) : extractDocxText(file);
+      }
+
       uploadResumeBtn.addEventListener("click", () => {
         resumeFileInput.click();
       });
@@ -1049,17 +1171,10 @@
         const [file] = resumeFileInput.files;
         if (!file) return;
 
-        const extension = file.name.split(".").pop().toLowerCase();
-        if (extension !== "pdf" && extension !== "docx") {
-          setUploadStatus("仅支持 PDF 或 Word（.docx）格式的简历文件。", true);
-          resumeFileInput.value = "";
-          return;
-        }
-
         setUploadStatus("解析中…");
 
         try {
-          const text = extension === "pdf" ? await extractPdfText(file) : await extractDocxText(file);
+          const text = await extractResumeText(file);
           if (!text) {
             throw new Error("empty-text");
           }
@@ -1067,11 +1182,40 @@
           resumeInput.value = text;
           setUploadStatus("解析完成，内容已写入简历输入框，可继续编辑。");
         } catch (error) {
-          setUploadStatus("文件无法解析，请确认文件未损坏且包含可提取的文本。", true);
+          setUploadStatus(
+            error.message === "unsupported-file"
+              ? "仅支持 PDF 或 Word（.docx）格式的简历文件。"
+              : "文件无法解析，请确认文件未损坏且包含可提取的文本。",
+            true,
+          );
         } finally {
           resumeFileInput.value = "";
         }
       });
+
+      uploadProfileResumeBtn.addEventListener("click", () => profileResumeFileInput.click());
+
+      profileResumeFileInput.addEventListener("change", async () => {
+        const [file] = profileResumeFileInput.files;
+        if (!file) return;
+        setProfileUploadStatus("解析中…");
+
+        try {
+          const text = await extractResumeText(file);
+          if (!text) throw new Error("empty-text");
+          profileResumeInput.value = text;
+          setProfileUploadStatus("解析完成，内容已写入默认简历，可保存。");
+        } catch (error) {
+          const message = error.message === "unsupported-file"
+            ? "仅支持 PDF 或 Word（.docx）格式的简历文件。"
+            : "文件无法解析，请确认文件未损坏且包含可提取的文本。";
+          setProfileUploadStatus(message, true);
+        } finally {
+          profileResumeFileInput.value = "";
+        }
+      });
+
+      loadProfile(true);
 
       analyzeBtn.addEventListener("click", async () => {
         const jdText = jdInput.value.trim();

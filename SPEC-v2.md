@@ -48,11 +48,13 @@ resume-jd-matcher/
 │   │   ├── analyze.js        # POST /api/analyze
 │   │   ├── chat.js           # POST /api/chat，学习助手自由问答
 │   │   ├── chats.js          # GET/POST/DELETE /api/chats，对话持久化
+│   │   ├── profile.js        # GET/PUT /api/profile，默认简历档案
 │   │   ├── fetchJob.js       # POST /api/fetch-job
 │   │   └── favorites.js      # GET/POST/DELETE /api/favorites
 │   └── data/
 │       └── favorites.json    # 收藏存储(初始为 [])
 │       └── chats.json        # 学习助手对话存储(初始为 [])
+│       └── profile.json      # 我的简历档案(初始为空对象内容)
 ├── public/
 │   └── index.html            # 原前端,移入此处,去掉前端 key
 ├── .env                      # CLAUDE_API_KEY=...(gitignore,勿提交)
@@ -112,6 +114,7 @@ resume-jd-matcher/
 - `GET /api/chats` 返回 `Chat[]`，按 `updatedAt` 倒序。
 - `POST /api/chats` 入参 `{ id?, skill, messages }`；不含有效 `id` 时新建，含已有 `id` 时更新该对话，返回保存后的 `Chat`。
 - `DELETE /api/chats/:id` 删除一条对话，返回 `{ ok: true }`。
+- `GET /api/profile` 返回 `Profile`；`PUT /api/profile` 入参 `{ resumeText }`，保存并返回 `Profile`。
 - `POST /api/fetch-job` 入参 `{ url }`,返回 **FetchJobResult**。
 - `GET /api/favorites` 返回 `Favorite[]`(按 createdAt 倒序)。
 - `POST /api/favorites` 入参一个 Favorite(可不含 id/createdAt,由后端补),返回存好的 Favorite。
@@ -130,6 +133,11 @@ resume-jd-matcher/
     { "role": "assistant", "content": "..." }
   ]
 }
+```
+
+### 4.6 Profile(我的简历)
+```json
+{ "resumeText": "简历纯文本", "updatedAt": "ISO 时间字符串" }
 ```
 
 ---
@@ -209,6 +217,13 @@ resume-jd-matcher/
 - 学习助手小窗仅显示当前对话。全屏时为左右两栏：左侧历史对话列表显示技能名和更新时间，可刷新、加载或删除；右侧显示当前对话的既有气泡与 Markdown 渲染。
 - 点击缺失技能时新建对话；每完成一轮“用户发问 + 助手回复”后自动保存或更新当前对话。加载失败、空列表或删除失败均须有兜底提示且不影响继续使用。
 - **验收**:重启服务器后能从 `/api/chats` 看到并加载历史；新建、更新、删除对话均正常；小窗不展示侧栏，全屏展示侧栏。
+
+**任务 v2-12:我的简历档案(Phase 2 准备)**
+- 建 `server/routes/profile.js`，实现 `GET/PUT /api/profile`，读写 `server/data/profile.json`。文件不存在时初始化空档案；`profile.json` 加入 `.gitignore`，不提交个人简历数据。
+- Profile 契约固定为 `{ resumeText, updatedAt }`。读取、保存或内容校验失败时返回中文错误，前端必须兜底且不崩溃。
+- 前端提供“我的简历”入口，可粘贴文本或上传 PDF/Word（复用现有本地解析）后保存为默认简历。保存成功后同步更新主分析的简历输入框。
+- 页面启动时自动读取默认简历并填入主分析框；用户仍可在主分析框临时修改，临时修改不自动覆盖档案。
+- **验收**:保存后刷新或重启服务器仍能自动填入；上传与粘贴均可保存；空档案、读取失败、保存失败时页面可继续使用。
 
 ---
 
