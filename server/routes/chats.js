@@ -10,12 +10,32 @@ const chatsFile = path.join(dataDirectory, 'chats.json');
 const router = Router();
 const allowedRoles = new Set(['user', 'assistant']);
 
+function hasValidMessages(messages) {
+  return Array.isArray(messages) && messages.length <= 100
+    && messages.every((message) => (
+      message
+      && allowedRoles.has(message.role)
+      && typeof message.content === 'string'
+      && message.content.trim()
+      && message.content.length <= 8000
+    ));
+}
+
+function isStoredChat(chat) {
+  return chat
+    && typeof chat.id === 'string'
+    && typeof chat.skill === 'string'
+    && typeof chat.createdAt === 'string'
+    && typeof chat.updatedAt === 'string'
+    && hasValidMessages(chat.messages);
+}
+
 async function readChats() {
   await mkdir(dataDirectory, { recursive: true });
   try {
     const content = await readFile(chatsFile, 'utf8');
     const chats = JSON.parse(content);
-    return Array.isArray(chats) ? chats : [];
+    return Array.isArray(chats) ? chats.filter(isStoredChat) : [];
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     await writeFile(chatsFile, '[]\n');
@@ -30,17 +50,6 @@ async function writeChats(chats) {
 
 function sortByUpdatedAt(chats) {
   return [...chats].sort((first, second) => new Date(second.updatedAt) - new Date(first.updatedAt));
-}
-
-function hasValidMessages(messages) {
-  return Array.isArray(messages) && messages.length <= 100
-    && messages.every((message) => (
-      message
-      && allowedRoles.has(message.role)
-      && typeof message.content === 'string'
-      && message.content.trim()
-      && message.content.length <= 8000
-    ));
 }
 
 router.get('/chats', async (_req, res) => {

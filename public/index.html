@@ -193,6 +193,11 @@
       </section>
     </main>
 
+    <div id="chatFabWrap" class="fixed bottom-5 right-5 z-50 flex items-end gap-3">
+      <p class="max-w-44 rounded-xl border border-indigo-100 bg-white px-3 py-2 text-sm leading-5 text-slate-600 shadow-lg">点击关键词或问我任何问题</p>
+      <button id="chatFab" type="button" class="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-2xl text-white shadow-lg transition hover:scale-105 hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200" aria-label="打开学习助手">🤖</button>
+    </div>
+
     <aside id="chatPanel" class="fixed bottom-5 right-5 z-50 hidden w-[calc(100%-2.5rem)] max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl" aria-label="学习助手">
       <div class="flex items-center justify-between border-b border-slate-200 bg-indigo-50 px-4 py-3">
         <div>
@@ -220,7 +225,7 @@
       <form id="chatForm" class="border-t border-slate-200 p-3">
         <label for="chatInput" class="sr-only">继续追问</label>
         <div class="flex gap-2">
-          <textarea id="chatInput" rows="2" class="min-w-0 flex-1 resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="继续追问…"></textarea>
+          <textarea id="chatInput" rows="1" class="max-h-36 min-h-10 min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-slate-200 px-3 py-2 text-sm leading-5 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="问我任何问题…（Enter 发送，Shift+Enter 换行）"></textarea>
           <button id="chatSendBtn" type="submit" class="self-end rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">发送</button>
         </div>
         <p id="chatError" class="mt-2 hidden text-sm text-red-600"></p>
@@ -275,6 +280,8 @@
       const favoritesList = document.getElementById("favoritesList");
       const backToFavoritesBtn = document.getElementById("backToFavoritesBtn");
       const favoriteDetail = document.getElementById("favoriteDetail");
+      const chatFabWrap = document.getElementById("chatFabWrap");
+      const chatFab = document.getElementById("chatFab");
       const chatPanel = document.getElementById("chatPanel");
       const chatSkillLabel = document.getElementById("chatSkillLabel");
       const chatMessages = document.getElementById("chatMessages");
@@ -327,6 +334,21 @@
         chatError.classList.toggle("hidden", !message);
       }
 
+      function resizeChatInput() {
+        chatInput.style.height = "auto";
+        chatInput.style.height = `${Math.min(chatInput.scrollHeight, 144)}px`;
+      }
+
+      function showChatPanel() {
+        chatPanel.classList.remove("hidden");
+        chatFabWrap.classList.add("hidden");
+      }
+
+      function closeChatPanel() {
+        chatPanel.classList.add("hidden");
+        chatFabWrap.classList.remove("hidden");
+      }
+
       function setChatHistoryStatus(message, isError = false) {
         chatHistoryStatus.textContent = message;
         chatHistoryStatus.className = `mt-3 text-xs ${isError ? "text-red-600" : "text-slate-500"}`;
@@ -340,7 +362,7 @@
       function renderChatHistoryList() {
         chatHistoryList.replaceChildren();
         if (savedChats.length === 0) {
-          setChatHistoryStatus("暂无历史对话，点击技能后会自动保存。 ");
+          setChatHistoryStatus("暂无历史对话，点击关键词或机器人开始聊天。");
           return;
         }
 
@@ -375,7 +397,13 @@
           const response = await fetch("/api/chats");
           const chats = await response.json().catch(() => []);
           if (!response.ok || !Array.isArray(chats)) throw new Error(chats.error || "加载历史对话失败。");
-          savedChats = chats;
+          savedChats = chats.filter((chat) => (
+            chat
+            && typeof chat.id === "string"
+            && typeof chat.skill === "string"
+            && typeof chat.updatedAt === "string"
+            && Array.isArray(chat.messages)
+          ));
           renderChatHistoryList();
         } catch (error) {
           savedChats = [];
@@ -413,6 +441,7 @@
         chatHistory = Array.isArray(chat.messages) ? chat.messages.map((message) => ({ role: message.role, content: message.content })) : [];
         chatSkillLabel.textContent = `正在补足：${chat.skill}`;
         chatInput.value = "";
+        resizeChatInput();
         setChatError();
         renderChatMessages(chatHistory);
         renderChatHistoryList();
@@ -489,8 +518,8 @@
         }
       }
 
-      async function openSkillChat(skill) {
-        const normalizedSkill = skill.trim();
+      async function startNewChat(skill, firstQuestion = "") {
+        const normalizedSkill = skill.trim() || "自由问答";
         chatSession += 1;
         const newSession = chatSession;
         chatIsSending = false;
@@ -501,8 +530,9 @@
         chatMessages.replaceChildren();
         setChatError();
         chatInput.value = "";
-        chatSkillLabel.textContent = `正在补足：${normalizedSkill}`;
-        chatPanel.classList.remove("hidden");
+        resizeChatInput();
+        chatSkillLabel.textContent = normalizedSkill === "自由问答" ? "自由问答" : `正在补足：${normalizedSkill}`;
+        showChatPanel();
         try {
           await saveCurrentChat(newSession);
         } catch (error) {
@@ -511,7 +541,27 @@
           }
         }
         if (newSession !== chatSession || chatPanel.classList.contains("hidden")) return;
-        sendChatMessage(`我要补足【${normalizedSkill}】,请给我具体学习路径和入门建议`);
+        if (firstQuestion) {
+          sendChatMessage(firstQuestion);
+          return;
+        }
+        chatSendBtn.disabled = false;
+        chatInput.disabled = false;
+        chatInput.focus();
+      }
+
+      function openSkillChat(skill) {
+        const normalizedSkill = skill.trim();
+        startNewChat(normalizedSkill, `我要补足【${normalizedSkill}】,请给我具体学习路径和入门建议`);
+      }
+
+      function openAssistant() {
+        if (currentChat) {
+          showChatPanel();
+          chatInput.focus();
+          return;
+        }
+        startNewChat("自由问答");
       }
 
       function toggleChatFullscreen() {
@@ -583,6 +633,13 @@
         } finally {
           fetchJobBtn.disabled = false;
           fetchJobBtn.textContent = "抓取";
+        }
+      });
+
+      jobUrlInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          if (!fetchJobBtn.disabled) fetchJobBtn.click();
         }
       });
 
@@ -918,7 +975,8 @@
       closeProfileBtn.addEventListener("click", showMatcher);
       backToFavoritesBtn.addEventListener("click", showFavoritesList);
       saveProfileBtn.addEventListener("click", saveProfile);
-      closeChatBtn.addEventListener("click", () => chatPanel.classList.add("hidden"));
+      chatFab.addEventListener("click", openAssistant);
+      closeChatBtn.addEventListener("click", closeChatPanel);
       toggleChatFullscreenBtn.addEventListener("click", toggleChatFullscreen);
       refreshChatsBtn.addEventListener("click", loadSavedChats);
       chatForm.addEventListener("submit", (event) => {
@@ -926,6 +984,17 @@
         const question = chatInput.value.trim();
         if (!question || chatIsSending) return;
         chatInput.value = "";
+        resizeChatInput();
+        sendChatMessage(question);
+      });
+      chatInput.addEventListener("input", resizeChatInput);
+      chatInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.shiftKey) return;
+        event.preventDefault();
+        const question = chatInput.value.trim();
+        if (!question || chatIsSending) return;
+        chatInput.value = "";
+        resizeChatInput();
         sendChatMessage(question);
       });
 
@@ -1216,6 +1285,8 @@
       });
 
       loadProfile(true);
+      loadSavedChats();
+      resizeChatInput();
 
       analyzeBtn.addEventListener("click", async () => {
         const jdText = jdInput.value.trim();
