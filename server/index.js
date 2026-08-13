@@ -7,7 +7,7 @@ import fetchJobRouter from './routes/fetchJob.js';
 import favoritesRouter from './routes/favorites.js';
 import chatRouter from './routes/chat.js';
 import chatsRouter from './routes/chats.js';
-import profileRouter from './routes/profile.js';
+import resumesRouter, { initializeResumes } from './routes/resumes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,8 +22,14 @@ app.use('/api', fetchJobRouter);
 app.use('/api', favoritesRouter);
 app.use('/api', chatRouter);
 app.use('/api', chatsRouter);
-app.use('/api', profileRouter);
+app.use('/api', resumesRouter);
 app.use(express.static(publicDirectory));
+
+try {
+  await initializeResumes();
+} catch {
+  // 简历数据初始化失败时仍允许服务启动，接口会返回友好错误。
+}
 
 app.listen(port, () => {
   console.log(`服务器已启动：http://localhost:${port}`);

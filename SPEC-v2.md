@@ -48,13 +48,13 @@ resume-jd-matcher/
 │   │   ├── analyze.js        # POST /api/analyze
 │   │   ├── chat.js           # POST /api/chat，学习助手自由问答
 │   │   ├── chats.js          # GET/POST/DELETE /api/chats，对话持久化
-│   │   ├── profile.js        # GET/PUT /api/profile，默认简历档案
+│   │   ├── resumes.js        # GET/POST/PATCH/DELETE /api/resumes，多份简历管理
 │   │   ├── fetchJob.js       # POST /api/fetch-job
 │   │   └── favorites.js      # GET/POST/DELETE /api/favorites
 │   └── data/
 │       └── favorites.json    # 收藏存储(初始为 [])
 │       └── chats.json        # 学习助手对话存储(初始为 [])
-│       └── profile.json      # 我的简历档案(初始为空对象内容)
+│       └── resumes.json      # 多份简历档案(初始为 [])
 ├── public/
 │   └── index.html            # 原前端,移入此处,去掉前端 key
 ├── .env                      # CLAUDE_API_KEY=...(gitignore,勿提交)
@@ -114,7 +114,7 @@ resume-jd-matcher/
 - `GET /api/chats` 返回 `Chat[]`，按 `updatedAt` 倒序。
 - `POST /api/chats` 入参 `{ id?, skill, messages }`；不含有效 `id` 时新建，含已有 `id` 时更新该对话，返回保存后的 `Chat`。
 - `DELETE /api/chats/:id` 删除一条对话，返回 `{ ok: true }`。
-- `GET /api/profile` 返回 `Profile`；`PUT /api/profile` 入参 `{ resumeText }`，保存并返回 `Profile`。
+- `GET /api/resumes` 返回 `Resume[]`；`POST /api/resumes` 入参 `{ name, resumeText }` 新增简历；`PATCH /api/resumes/:id` 可更新 `{ isDefault, name, resumeText }`；`DELETE /api/resumes/:id` 删除简历。
 - `POST /api/fetch-job` 入参 `{ url }`,返回 **FetchJobResult**。
 - `GET /api/favorites` 返回 `Favorite[]`(按 createdAt 倒序)。
 - `POST /api/favorites` 入参一个 Favorite(可不含 id/createdAt,由后端补),返回存好的 Favorite。
@@ -135,9 +135,9 @@ resume-jd-matcher/
 }
 ```
 
-### 4.6 Profile(我的简历)
+### 4.6 Resume(我的简历)
 ```json
-{ "resumeText": "简历纯文本", "updatedAt": "ISO 时间字符串" }
+{ "id": "UUID", "name": "产品经理简历", "resumeText": "简历纯文本", "isDefault": true, "createdAt": "ISO 时间字符串" }
 ```
 
 ---
@@ -218,12 +218,15 @@ resume-jd-matcher/
 - 点击缺失技能时新建对话；每完成一轮“用户发问 + 助手回复”后自动保存或更新当前对话。加载失败、空列表或删除失败均须有兜底提示且不影响继续使用。
 - **验收**:重启服务器后能从 `/api/chats` 看到并加载历史；新建、更新、删除对话均正常；小窗不展示侧栏，全屏展示侧栏。
 
-**任务 v2-12:我的简历档案(Phase 2 准备)**
-- 建 `server/routes/profile.js`，实现 `GET/PUT /api/profile`，读写 `server/data/profile.json`。文件不存在时初始化空档案；`profile.json` 加入 `.gitignore`，不提交个人简历数据。
-- Profile 契约固定为 `{ resumeText, updatedAt }`。读取、保存或内容校验失败时返回中文错误，前端必须兜底且不崩溃。
-- 前端提供“我的简历”入口，可粘贴文本或上传 PDF/Word（复用现有本地解析）后保存为默认简历。保存成功后同步更新主分析的简历输入框。
-- 页面启动时自动读取默认简历并填入主分析框；用户仍可在主分析框临时修改，临时修改不自动覆盖档案。
-- **验收**:保存后刷新或重启服务器仍能自动填入；上传与粘贴均可保存；空档案、读取失败、保存失败时页面可继续使用。
+**任务 v2-12:我的简历档案(已由 v2-14 升级替代)**
+- 原单份 `profile.json` 档案保留为兼容来源；具体多份管理与迁移规则以 v2-14 为准。
+
+**任务 v2-14:我的简历多份管理 + 设为默认**
+- 新增 `server/routes/resumes.js`，实现 `GET/POST/PATCH/DELETE /api/resumes`，读写 `server/data/resumes.json`（数组）。每项严格使用 `{ id, name, resumeText, isDefault, createdAt }`；新增必须提供名称与简历文本；设为默认时其他项均设为 `false`。`resumes.json` 加入 `.gitignore`。
+- 若 `resumes.json` 不存在，服务端尝试读取旧 `profile.json`；其中有有效简历文本时，自动迁移成一条名为“默认简历”、`isDefault: true` 的记录；迁移失败则以空数组继续。
+- “我的简历”页面按行列出全部简历，显示名称、创建时间、默认标记/“设为默认”按钮和删除操作。点击行可展开查看和编辑名称、文本；上传或粘贴后以用户填写的名称新增一份，而非直接覆盖已有记录。
+- 页面初始化时读取默认简历并自动填入主分析简历框；设为默认、编辑或删除后同步刷新默认填充。
+- **验收**:可新增、展开编辑、重命名、删除和设默认多份简历；任意时刻最多一份默认简历；刷新或重启后默认简历仍自动填入；存在旧 `profile.json` 时可自动迁移且不阻塞页面。
 
 **任务 v2-13:助手浮窗升级 + 修复历史显示**
 - 页面右下角常驻机器人样式 FAB，并显示引导气泡“点击关键词或问我任何问题”。点击 FAB 打开学习助手，首次打开可直接开始一条“自由问答”对话；点击缺失技能仍新建对应技能对话并自动发送学习路径首问。
