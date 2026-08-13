@@ -194,7 +194,7 @@
     </main>
 
     <div id="chatFabWrap" class="fixed bottom-5 right-5 z-50 flex items-end gap-3">
-      <p class="max-w-44 rounded-xl border border-indigo-100 bg-white px-3 py-2 text-sm leading-5 text-slate-600 shadow-lg">点击关键词或问我任何问题</p>
+      <p class="whitespace-nowrap rounded-xl border border-indigo-100 bg-white px-3 py-2 text-sm leading-5 text-slate-600 shadow-lg">点击关键词或问我任何问题</p>
       <button id="chatFab" type="button" class="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-2xl text-white shadow-lg transition hover:scale-105 hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200" aria-label="打开学习助手">🤖</button>
     </div>
 
@@ -315,8 +315,8 @@
       function appendChatMessage(role, content, isPending = false) {
         const message = document.createElement("div");
         message.className = role === "user"
-          ? "ml-8 rounded-xl bg-indigo-600 px-3 py-2 text-sm leading-6 text-white"
-          : "mr-8 rounded-xl bg-slate-100 px-3 py-2 text-sm leading-6 text-slate-800";
+          ? "ml-auto w-fit max-w-[75%] rounded-xl bg-indigo-600 px-3 py-2 text-sm leading-6 text-white"
+          : "mr-auto w-fit max-w-[75%] rounded-xl bg-slate-100 px-3 py-2 text-sm leading-6 text-slate-800";
         if (role === "assistant" && !isPending) {
           message.classList.add("assistant-markdown");
           message.innerHTML = renderAssistantMarkdown(content);
