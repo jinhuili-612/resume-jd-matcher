@@ -50,7 +50,7 @@ resume-jd-matcher/
 │   │   ├── chats.js          # GET/POST/DELETE /api/chats，对话持久化
 │   │   ├── resumes.js        # GET/POST/PATCH/DELETE /api/resumes，多份简历管理
 │   │   ├── fetchJob.js       # POST /api/fetch-job
-│   │   └── favorites.js      # GET/POST/DELETE /api/favorites
+│   │   └── favorites.js      # GET/POST/PATCH/DELETE /api/favorites
 │   └── data/
 │       └── favorites.json    # 收藏存储(初始为 [])
 │       └── chats.json        # 学习助手对话存储(初始为 [])
@@ -118,6 +118,7 @@ resume-jd-matcher/
 - `POST /api/fetch-job` 入参 `{ url }`,返回 **FetchJobResult**。
 - `GET /api/favorites` 返回 `Favorite[]`(按 createdAt 倒序)。
 - `POST /api/favorites` 入参一个 Favorite(可不含 id/createdAt,由后端补),返回存好的 Favorite。
+- `PATCH /api/favorites/:id` 入参 `{ jobTitle }`，更新并返回该收藏；标题为空或收藏不存在时返回中文错误。
 - `DELETE /api/favorites/:id` 删除,返回 `{ ok: true }`。
 - 所有接口出错时返回 `{ error: "中文说明" }` 且合适的 HTTP 状态码,前端友好提示、不崩溃。
 
@@ -173,6 +174,12 @@ resume-jd-matcher/
 - 前端加一个"收藏夹"视图/切换:列出已收藏项(倒序),每项显示岗位标题、匹配度、总评、时间,可展开看完整分析、可删除。
 - `favorites.json` 加进 .gitignore(属于你的个人数据,不必进仓库);保留一个空的结构说明即可。
 - **验收**:分析后点收藏,刷新页面后在收藏夹里还能看到;能删除;删除后刷新不再出现。
+
+**任务 v2-15:收藏夹岗位标题重命名**
+- `server/routes/favorites.js` 新增 `PATCH /api/favorites/:id`，仅更新 `jobTitle` 并写回 `favorites.json`，返回更新后的收藏；空标题、超长标题、未找到项或读写失败均返回中文友好错误。
+- 收藏夹列表的每条收藏在岗位标题旁提供编辑入口。点击后显示可编辑输入框；按 Enter 或输入框失焦时调用 PATCH 保存并即时刷新列表，Escape 可取消编辑。
+- 标题为空时不保存并提示；保存失败时保留编辑内容、显示提示且页面不崩溃。
+- **验收**:可重命名并在刷新后保留；Enter 和失焦均能保存；空标题和接口失败均有友好提示。
 
 **任务 v2-5:抓取升级为 Playwright 无头浏览器 + 浏览器自动化地基**
 - 安装 `playwright` 与 Chromium 浏览器二进制;建立 `server/browser.js` 管理共享、懒加载的 Chromium 实例，并在进程退出时关闭。

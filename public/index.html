@@ -855,6 +855,64 @@
         favoriteDetailView.classList.remove("hidden");
       }
 
+      function startFavoriteRename(favorite, titleCell) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.maxLength = 200;
+        input.value = favorite.jobTitle || "";
+        input.className = "w-full rounded-md border border-indigo-300 px-2 py-1 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-indigo-200";
+        titleCell.replaceChildren(input);
+        input.focus();
+        input.select();
+
+        let isSaving = false;
+        let isCancelled = false;
+        async function saveRename() {
+          if (isSaving || isCancelled) return;
+          const jobTitle = input.value.trim();
+          if (!jobTitle) {
+            setFavoritesStatus("岗位标题不能为空，未保存修改。", true);
+            return;
+          }
+          if (jobTitle === favorite.jobTitle) {
+            await loadFavorites();
+            return;
+          }
+
+          isSaving = true;
+          input.disabled = true;
+          try {
+            const response = await fetch(`/api/favorites/${encodeURIComponent(favorite.id)}`, {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ jobTitle }),
+            });
+            const updatedFavorite = await response.json().catch(() => ({}));
+            if (!response.ok || typeof updatedFavorite.jobTitle !== "string") {
+              throw new Error(updatedFavorite.error || "保存岗位标题失败。");
+            }
+            await loadFavorites();
+            setFavoritesStatus("岗位标题已更新。");
+          } catch (error) {
+            input.disabled = false;
+            isSaving = false;
+            setFavoritesStatus(error.message || "保存岗位标题失败，请稍后重试。", true);
+          }
+        }
+
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            saveRename();
+          }
+          if (event.key === "Escape") {
+            isCancelled = true;
+            loadFavorites();
+          }
+        });
+        input.addEventListener("blur", saveRename);
+      }
+
       async function loadFavorites() {
         setFavoritesStatus("正在加载收藏夹…");
         favoritesList.replaceChildren();
@@ -879,7 +937,13 @@
             titleButton.className = "text-left font-medium text-indigo-700 hover:text-indigo-900 hover:underline";
             titleButton.textContent = favorite.jobTitle || "未命名岗位";
             titleButton.addEventListener("click", () => renderFavoriteDetail(favorite));
-            titleCell.append(titleButton);
+            const renameButton = document.createElement("button");
+            renameButton.type = "button";
+            renameButton.className = "ml-2 text-xs font-medium text-slate-500 hover:text-indigo-700";
+            renameButton.textContent = "编辑";
+            renameButton.setAttribute("aria-label", `重命名 ${favorite.jobTitle || "岗位标题"}`);
+            renameButton.addEventListener("click", () => startFavoriteRename(favorite, titleCell));
+            titleCell.append(titleButton, renameButton);
             const scoreCell = createTextElement("td", "whitespace-nowrap px-3 py-4 font-semibold text-slate-800", `${favorite.matchScore} 分`);
             const timeCell = createTextElement("td", "whitespace-nowrap px-3 py-4 text-slate-500", formatFavoriteTime(favorite.createdAt));
             const actionCell = document.createElement("td");

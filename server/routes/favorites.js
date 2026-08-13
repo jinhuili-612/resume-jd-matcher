@@ -83,6 +83,24 @@ router.post('/favorites', async (req, res) => {
   }
 });
 
+router.patch('/favorites/:id', async (req, res) => {
+  const { jobTitle } = req.body ?? {};
+  if (typeof jobTitle !== 'string' || !jobTitle.trim() || jobTitle.trim().length > 200) {
+    return res.status(400).json({ error: '岗位标题不能为空，且不能超过 200 个字符。' });
+  }
+
+  try {
+    const favorites = await readFavorites();
+    const favorite = favorites.find((item) => item.id === req.params.id);
+    if (!favorite) return res.status(404).json({ error: '未找到该收藏项。' });
+    favorite.jobTitle = jobTitle.trim();
+    await writeFavorites(favorites);
+    return res.json(favorite);
+  } catch {
+    return res.status(500).json({ error: '更新岗位标题失败，请稍后重试。' });
+  }
+});
+
 router.delete('/favorites/:id', async (req, res) => {
   try {
     const favorites = await readFavorites();
