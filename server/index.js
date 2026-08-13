@@ -9,6 +9,7 @@ import chatRouter from './routes/chat.js';
 import chatsRouter from './routes/chats.js';
 import resumesRouter, { initializeResumes } from './routes/resumes.js';
 import agentRouter from './routes/agent.js';
+import jobsRouter from './routes/jobs.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,6 +26,7 @@ app.use('/api', chatRouter);
 app.use('/api', chatsRouter);
 app.use('/api', resumesRouter);
 app.use('/api', agentRouter);
+app.use('/api', jobsRouter);
 app.use(express.static(publicDirectory));
 
 try {
