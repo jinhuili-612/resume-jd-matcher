@@ -10,7 +10,13 @@ export async function initializeResumes() {
 
 router.get('/resumes', async (_req, res) => {
   try {
-    return res.json(await listResumes());
+    return res.json((await listResumes()).map((resume) => ({
+      id: resume.id,
+      name: resume.name || '未命名简历',
+      text: resume.resumeText,
+      isDefault: resume.isDefault,
+      createdAt: resume.createdAt,
+    })));
   } catch {
     return res.status(500).json({ error: '读取简历列表失败，请稍后重试。' });
   }

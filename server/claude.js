@@ -82,7 +82,7 @@ function parseAnalysis(responseText) {
   return analysis;
 }
 
-export async function requestClaudeJson(prompt, parseResponse) {
+export async function requestClaudeJson(prompt, parseResponse, { timeoutMs } = {}) {
   const apiKey = process.env.CLAUDE_API_KEY;
 
   if (!apiKey) {
@@ -95,23 +95,31 @@ export async function requestClaudeJson(prompt, parseResponse) {
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 4096,
-          temperature: 0,
-          messages: [
-            { role: 'user', content: prompt },
-            { role: 'assistant', content: '{' },
-          ],
-        }),
-      });
+      const controller = timeoutMs ? new AbortController() : null;
+      const timeout = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      let response;
+      try {
+        response = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'claude-haiku-4-5-20251001',
+            max_tokens: 4096,
+            temperature: 0,
+            messages: [
+              { role: 'user', content: prompt },
+              { role: 'assistant', content: '{' },
+            ],
+          }),
+          signal: controller?.signal,
+        });
+      } finally {
+        if (timeout) clearTimeout(timeout);
+      }
 
       if (!response.ok) {
         throw new Error('claude-request-failed');
@@ -126,6 +134,12 @@ export async function requestClaudeJson(prompt, parseResponse) {
 
       return parseResponse(responseText);
     } catch (error) {
+      if (error?.name === 'AbortError') {
+        const timeoutError = new Error('claude-request-timeout');
+        timeoutError.statusCode = 504;
+        lastError = timeoutError;
+        continue;
+      }
       lastError = error;
     }
   }

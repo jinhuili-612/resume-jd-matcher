@@ -1233,7 +1233,7 @@
           tailorEditor.classList.remove("hidden");
           button.textContent = "生成中…"; tailorStatus.textContent = "正在读取默认简历并生成材料…";
           let defaultResume = savedResumes.find((resume) => resume.isDefault);
-          if (!defaultResume) { const response = await fetch("/api/resumes"); const resumes = await response.json().catch(() => []); if (!response.ok || !Array.isArray(resumes)) throw new Error(resumes.error || "读取默认简历失败。"); savedResumes = resumes; defaultResume = resumes.find((resume) => resume.isDefault); }
+          if (!defaultResume) { const response = await fetch("/api/resumes"); const resumes = await response.json().catch(() => []); if (!response.ok || !Array.isArray(resumes)) throw new Error(resumes.error || "读取默认简历失败。"); savedResumes = resumes.map((resume) => ({ ...resume, resumeText: resume.text })); defaultResume = savedResumes.find((resume) => resume.isDefault); }
           if (!defaultResume?.resumeText?.trim()) throw new Error("请先在「我的简历」中保存并设定默认简历。");
           const response = await fetch("/api/agent/tailor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jdText, resumeText: defaultResume.resumeText }) });
           const result = await response.json().catch(() => ({})); if (!response.ok || typeof result.tailoredResume !== "string" || typeof result.coverLetter !== "string") throw new Error(result.error || "生成申请材料失败。");
@@ -1339,7 +1339,7 @@
           const response = await fetch("/api/resumes");
           const resumes = await response.json().catch(() => []);
           if (!response.ok || !Array.isArray(resumes)) throw new Error(resumes.error || "读取简历列表失败。");
-          savedResumes = resumes.filter((resume) => resume && typeof resume.id === "string" && typeof resume.name === "string" && typeof resume.resumeText === "string");
+          savedResumes = resumes.filter((resume) => resume && typeof resume.id === "string" && typeof resume.name === "string" && typeof resume.text === "string").map((resume) => ({ ...resume, resumeText: resume.text }));
           renderResumeList();
           const defaultResume = savedResumes.find((resume) => resume.isDefault);
           if (fillMainResume) resumeInput.value = defaultResume ? defaultResume.resumeText : "";
