@@ -1,5 +1,6 @@
 import { LOCAL_USER_ID, listFavorites, listJobRecords, listStatuses, saveJobRecords } from './data/repo.js';
 import { createJobKey, normalizeJobTitle } from './jobsource/index.js';
+import { randomUUID } from 'node:crypto';
 
 export const RECORD_STAGES = new Set(['待投', '已投', '笔试OA', '一面', '二面', '终面', 'Offer', '已拒', '已结束']);
 export const RECORD_FIELDS = new Set(['name', 'title', 'company', 'location', 'jobUrl', 'isSearchPage', 'jdText', 'matchScore', 'matchDetail', 'analyzedAt', 'favorited', 'favoritedAt', 'stage', 'draftId', 'note']);
@@ -33,6 +34,7 @@ function legacyAnalysisEntry(record, fallbackAt) {
   if (!Number.isFinite(record?.matchScore)) return null;
   const output = record.matchDetail && typeof record.matchDetail === 'object' && !Array.isArray(record.matchDetail) ? record.matchDetail : {};
   return {
+    id: randomUUID(),
     at: text(record.analyzedAt) || text(record.updatedAt) || text(record.createdAt) || fallbackAt,
     resumeId: null,
     resumeName: '历史匹配（简历未知）',
@@ -50,6 +52,16 @@ function backfillAnalysisHistory(record, fallbackAt) {
   if (!entry) return false;
   record.analysisHistory.push(entry);
   return true;
+}
+
+function ensureAnalysisHistoryIds(record) {
+  ensureRecordCollections(record);
+  let changed = false;
+  record.analysisHistory.forEach((item) => {
+    if (!item || typeof item !== 'object') return;
+    if (typeof item.id !== 'string' || !item.id.trim()) { item.id = randomUUID(); changed = true; }
+  });
+  return changed;
 }
 
 function refreshLatestAnalysis(record) {
@@ -99,6 +111,7 @@ export async function upsertJobRecord(jobKey, updates = {}, userId = LOCAL_USER_
   if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
   ensureRecordCollections(record);
   backfillAnalysisHistory(record, now);
+  ensureAnalysisHistoryIds(record);
   applyUpdates(record, updates, now);
   await saveJobRecords(records, userId);
   return record;
@@ -115,7 +128,9 @@ export async function appendJobAnalysis(jobKey, updates, analysis, { resumeId = 
   if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
   ensureRecordCollections(record);
   backfillAnalysisHistory(record, now);
+  ensureAnalysisHistoryIds(record);
   record.analysisHistory.push({
+    id: randomUUID(),
     at: now,
     resumeId: typeof resumeId === 'string' && resumeId.trim() ? resumeId.trim() : null,
     resumeName: text(resumeName) || '手动输入简历',
@@ -133,6 +148,7 @@ export async function migrateAnalysisHistoryAndDuplicateRecords(userId = LOCAL_U
   const records = await listJobRecords(userId); const now = new Date().toISOString(); let changed = false;
   records.forEach((record) => {
     if (backfillAnalysisHistory(record, now)) changed = true;
+    if (ensureAnalysisHistoryIds(record)) changed = true;
     if (record.analysisHistory.length) {
       const previousAt = record.analyzedAt; const previousScore = record.matchScore;
       refreshLatestAnalysis(record);
@@ -156,6 +172,21 @@ export async function migrateAnalysisHistoryAndDuplicateRecords(userId = LOCAL_U
     changed = true;
   }
   if (changed) await saveJobRecords(survivors, userId);
+}
+
+export async function deleteJobAnalysisHistory(jobKey, historyId, userId = LOCAL_USER_ID) {
+  const records = await listJobRecords(userId);
+  const record = records.find((item) => item.jobKey === jobKey);
+  if (!record) return null;
+  ensureRecordCollections(record);
+  const remaining = record.analysisHistory.filter((item) => item?.id !== historyId);
+  if (remaining.length === record.analysisHistory.length) return null;
+  record.analysisHistory = remaining;
+  if (remaining.length) refreshLatestAnalysis(record);
+  else { record.matchScore = null; record.matchDetail = {}; record.analyzedAt = null; }
+  record.updatedAt = new Date().toISOString();
+  await saveJobRecords(records, userId);
+  return record;
 }
 
 export async function deleteJobRecord(jobKey, userId = LOCAL_USER_ID) {

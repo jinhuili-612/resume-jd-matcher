@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { LOCAL_USER_ID, listJobRecords } from '../data/repo.js';
-import { RECORD_FIELDS, deleteJobRecord, upsertJobRecord } from '../records.js';
+import { RECORD_FIELDS, deleteJobAnalysisHistory, deleteJobRecord, upsertJobRecord } from '../records.js';
 
 const router = Router();
 
@@ -36,6 +36,14 @@ router.patch('/records/:jobKey', async (req, res) => {
   if (!updates || typeof updates !== 'object' || !Object.keys(updates).some((field) => RECORD_FIELDS.has(field))) return res.status(400).json({ error: '请提供有效的岗位记录更新内容。' });
   try { return res.json(await upsertJobRecord(req.params.jobKey, updates, LOCAL_USER_ID)); }
   catch (error) { return res.status(400).json({ error: error.message === 'invalid-stage' ? '请提供有效的岗位阶段。' : '更新岗位记录失败，请检查输入。' }); }
+});
+
+router.delete('/records/:jobKey/history/:id', async (req, res) => {
+  try {
+    const record = await deleteJobAnalysisHistory(req.params.jobKey, req.params.id, LOCAL_USER_ID);
+    if (!record) return res.status(404).json({ error: '未找到该次匹配历史。' });
+    return res.json({ ok: true, record });
+  } catch { return res.status(500).json({ error: '删除匹配历史失败，请稍后重试。' }); }
 });
 
 router.delete('/records/:jobKey', async (req, res) => {
