@@ -44,4 +44,18 @@ router.put('/status/:jobKey', async (req, res) => {
   }
 });
 
+router.delete('/status/:jobKey', async (req, res) => {
+  const jobKey = req.params.jobKey?.trim();
+  if (!jobKey) return res.status(400).json({ error: '请提供有效的岗位标识。' });
+
+  try {
+    const statuses = await listStatuses(LOCAL_USER_ID);
+    await saveStatuses(statuses.filter((status) => status.jobKey !== jobKey), LOCAL_USER_ID);
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error('delete status failed:', error);
+    return res.status(500).json({ error: '移出岗位追踪失败，请稍后重试。' });
+  }
+});
+
 export default router;
