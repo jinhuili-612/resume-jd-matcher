@@ -25,9 +25,11 @@ function applyDraftFields(draft, update, fields) {
   }
 }
 
-router.get('/drafts', async (_req, res) => {
+router.get('/drafts', async (req, res) => {
   try {
-    return res.json(await listDrafts(LOCAL_USER_ID));
+    const drafts = await listDrafts(LOCAL_USER_ID);
+    const jobKey = typeof req.query.jobKey === 'string' ? req.query.jobKey.trim() : '';
+    return res.json(jobKey ? drafts.filter((draft) => draft.jobKey === jobKey) : drafts);
   } catch (error) {
     console.error('list drafts failed:', error);
     return res.status(500).json({ error: '读取草稿失败，请稍后重试。' });

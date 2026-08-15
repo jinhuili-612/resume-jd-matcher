@@ -2198,7 +2198,8 @@
         startAnalysisProgress();
 
         try {
-          const analysis = await analyze(jdText, resumeText, { title: currentJob.title, company: currentJob.company, location: currentJob.location, jobUrl: currentJob.url, jobKey: currentJob.jobKey });
+          const selectedResume = savedResumes.find((resume) => resume.resumeText === resumeText);
+          const analysis = await analyze(jdText, resumeText, { title: currentJob.title, company: currentJob.company, location: currentJob.location, jobUrl: currentJob.url, jobKey: currentJob.jobKey, resumeId: selectedResume?.id || null, resumeName: selectedResume?.name || "手动输入简历" });
           await completeAnalysisProgress();
           renderResult(analysis);
           result.scrollIntoView({ behavior: "smooth", block: "start" });

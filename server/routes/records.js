@@ -16,6 +16,16 @@ router.get('/records', async (req, res) => {
   catch { return res.status(500).json({ error: '读取岗位记录失败，请稍后重试。' }); }
 });
 
+router.get('/records/:jobKey', async (req, res) => {
+  try {
+    const record = (await listJobRecords(LOCAL_USER_ID)).find((item) => item.jobKey === req.params.jobKey);
+    if (!record) return res.status(404).json({ error: '未找到该岗位记录。' });
+    return res.json({ ...record, analysisHistory: Array.isArray(record.analysisHistory) ? record.analysisHistory : [] });
+  } catch {
+    return res.status(500).json({ error: '读取岗位记录失败，请稍后重试。' });
+  }
+});
+
 router.post('/records/:jobKey', async (req, res) => {
   try { return res.status(201).json(await upsertJobRecord(req.params.jobKey, req.body ?? {}, LOCAL_USER_ID)); }
   catch (error) { return res.status(400).json({ error: error.message === 'invalid-stage' ? '请提供有效的岗位阶段。' : '请提供有效的岗位记录。' }); }

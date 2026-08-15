@@ -18,9 +18,15 @@ function newRecord(jobKey, updates, userId, now) {
   return {
     userId, jobKey, name: text(updates.name) || defaultName({ company, title }, now), title, company,
     location: text(updates.location), jobUrl: optionalText(updates.jobUrl), isSearchPage: Boolean(updates.isSearchPage),
-    jdText: text(updates.jdText), matchScore: null, matchDetail: {}, analyzedAt: null,
+    jdText: text(updates.jdText), matchScore: null, matchDetail: {}, analyzedAt: null, analysisHistory: [],
     favorited: false, favoritedAt: null, stage: '待投', history: [], draftId: null, note: '', createdAt: now, updatedAt: now,
   };
+}
+
+function ensureRecordCollections(record) {
+  if (!Array.isArray(record.history)) record.history = [];
+  if (!Array.isArray(record.analysisHistory)) record.analysisHistory = [];
+  return record;
 }
 
 function applyUpdates(record, updates, now) {
@@ -59,7 +65,32 @@ export async function upsertJobRecord(jobKey, updates = {}, userId = LOCAL_USER_
   const records = await listJobRecords(userId); const now = new Date().toISOString();
   let record = records.find((item) => item.jobKey === jobKey);
   if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
+  ensureRecordCollections(record);
   applyUpdates(record, updates, now);
+  await saveJobRecords(records, userId);
+  return record;
+}
+
+export async function appendJobAnalysis(jobKey, updates, analysis, { resumeId = null, resumeName = '' } = {}, userId = LOCAL_USER_ID) {
+  if (typeof jobKey !== 'string' || !jobKey.trim()) throw new Error('invalid-job-key');
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) throw new Error('invalid-analysis');
+  const matchScore = Number.isFinite(analysis.matchScore) ? Math.round(analysis.matchScore) : null;
+  if (matchScore === null || matchScore < 0 || matchScore > 100) throw new Error('invalid-match-score');
+
+  const records = await listJobRecords(userId); const now = new Date().toISOString();
+  let record = records.find((item) => item.jobKey === jobKey);
+  if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
+  ensureRecordCollections(record);
+  record.analysisHistory.push({
+    at: now,
+    resumeId: typeof resumeId === 'string' && resumeId.trim() ? resumeId.trim() : null,
+    resumeName: text(resumeName) || '手动输入简历',
+    matchScore,
+    matchDetail: Array.isArray(analysis.modules) ? analysis.modules : {},
+    summary: text(analysis.summary),
+    output: analysis,
+  });
+  applyUpdates(record, { ...updates, matchScore, matchDetail: analysis, analyzedAt: now }, now);
   await saveJobRecords(records, userId);
   return record;
 }
