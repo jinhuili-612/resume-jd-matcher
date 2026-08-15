@@ -13,6 +13,7 @@ import jobsRouter from './routes/jobs.js';
 import draftsRouter from './routes/drafts.js';
 import statusRouter from './routes/status.js';
 import exportRouter from './routes/export.js';
+import agentResolveRouter from './routes/agentResolve.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,6 +34,7 @@ app.use('/api', jobsRouter);
 app.use('/api', draftsRouter);
 app.use('/api', statusRouter);
 app.use('/api', exportRouter);
+app.use('/api', agentResolveRouter);
 app.use(express.static(publicDirectory));
 
 try {

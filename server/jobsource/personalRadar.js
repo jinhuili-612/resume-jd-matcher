@@ -5,7 +5,8 @@ import { JobSource, createJobKey } from './index.js';
 
 const radarDirectory = '/Users/lijinhui/Documents/JOB/job radar';
 const radarFilename = '求职雷达_每日更新.xlsx';
-const radarSheets = ['岗位', '聚合待核实', '瑞典论文实习'];
+export const PERSONAL_SHEET_DEFAULT = '已筛选';
+const personalSheetFallback = '岗位';
 const headers = ['抓取日期', '来源', '方向', '职位', '公司', '公司性质', '城市/地点', '届别/经验', '薪资', '行业/规模', '状态', '备注/链接', '投递链接'];
 
 export class PersonalRadarWarning extends Error {
@@ -90,7 +91,7 @@ export class PersonalRadarSource extends JobSource {
     this.filename = filename;
   }
 
-  async fetch({ keywords = [], location = '', sinceDate = '' } = {}) {
+  async readWorkbook() {
     const filePath = path.join(this.directory, this.filename);
     try {
       const directoryEntries = await readdir(this.directory);
@@ -104,26 +105,41 @@ export class PersonalRadarSource extends JobSource {
     }
 
     try {
-      const workbook = XLSX.readFile(filePath, { cellDates: true });
-      const byJobKey = new Map();
-      for (const sheetName of radarSheets) {
-        const sheet = workbook.Sheets[sheetName];
-        if (!sheet) continue;
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
-        rows.slice(1).forEach((row, index) => {
-          const job = rowToJobItem(sheet, row, index + 2);
-          if (!job) return;
-          const existing = byJobKey.get(job.jobKey);
-          if (!existing || new Date(job.firstSeenDate) < new Date(existing.firstSeenDate)) {
-            byJobKey.set(job.jobKey, job);
-          }
-        });
-      }
-      return [...byJobKey.values()].filter((job) => matchesFilters(job, { keywords, location, sinceDate }));
-    } catch (error) {
-      if (error instanceof PersonalRadarWarning) throw error;
+      return XLSX.readFile(filePath, { cellDates: true });
+    } catch {
       throw new PersonalRadarWarning('雷达 Excel 无法读取，请确认文件未损坏后重试。');
     }
+  }
+
+  async listSheets() {
+    const workbook = await this.readWorkbook();
+    return workbook.SheetNames;
+  }
+
+  async fetch({ keywords = [], location = '', sinceDate = '', sheet = '' } = {}) {
+    const workbook = await this.readWorkbook();
+    const requestedSheet = toText(sheet);
+    const sheetName = requestedSheet || [PERSONAL_SHEET_DEFAULT, personalSheetFallback]
+      .find((candidate) => workbook.Sheets[candidate]);
+    if (!sheetName || !workbook.Sheets[sheetName]) {
+      const message = requestedSheet
+        ? `未找到「${requestedSheet}」sheet，请切换后重试。`
+        : `未找到「${PERSONAL_SHEET_DEFAULT}」或「${personalSheetFallback}」sheet，暂时没有可展示的岗位。`;
+      throw new PersonalRadarWarning(message);
+    }
+
+    const worksheet = workbook.Sheets[sheetName];
+    const byJobKey = new Map();
+    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null, raw: true });
+    rows.slice(1).forEach((row, index) => {
+      const job = rowToJobItem(worksheet, row, index + 2);
+      if (!job) return;
+      const existing = byJobKey.get(job.jobKey);
+      if (!existing || new Date(job.firstSeenDate) < new Date(existing.firstSeenDate)) {
+        byJobKey.set(job.jobKey, job);
+      }
+    });
+    return [...byJobKey.values()].filter((job) => matchesFilters(job, { keywords, location, sinceDate }));
   }
 }
 
