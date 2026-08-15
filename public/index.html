@@ -40,6 +40,9 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <button id="jobsToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-indigo-100">
+            岗位面板
+          </button>
           <button id="profileToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-indigo-100">
             我的简历
           </button>
@@ -198,6 +201,51 @@
           </div>
         </div>
       </section>
+
+      <section id="jobsPanel" class="hidden" aria-live="polite">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold tracking-wide text-indigo-600">JOB BOARD</p>
+              <h2 class="mt-1 text-2xl font-bold text-slate-900">岗位面板</h2>
+              <p class="mt-2 text-sm text-slate-500">从待投列表挑选岗位，生成材料后由你本人完成投递与推进。</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="exportJobsBtn" type="button" class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100">导出岗位与状态</button>
+              <button id="closeJobsBtn" type="button" class="px-2 py-2 text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回匹配</button>
+            </div>
+          </div>
+          <div class="mt-6 flex flex-wrap gap-2 border-b border-slate-200">
+            <button id="pendingJobsTab" type="button" class="border-b-2 border-indigo-600 px-3 py-2 text-sm font-semibold text-indigo-700">待投</button>
+            <button id="activeJobsTab" type="button" class="border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 hover:text-indigo-700">进行中</button>
+          </div>
+          <p id="jobsStatus" class="mt-4 text-sm text-slate-500"></p>
+          <div id="pendingJobsView">
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <select id="jobDirectionFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部方向</option></select>
+              <select id="jobForeignFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部外资标记</option></select>
+              <select id="jobLocationFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部城市</option></select>
+              <select id="jobScoreFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部匹配分</option><option value="80">80 分及以上</option><option value="60">60 分及以上</option><option value="0">有匹配分</option></select>
+              <select id="jobSort" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="date-desc">按首次出现（最新）</option><option value="score-desc">按匹配分（高到低）</option><option value="score-asc">按匹配分（低到高）</option></select>
+            </div>
+            <div class="mt-5 overflow-x-auto">
+              <table class="min-w-full text-left text-sm">
+                <thead class="border-b border-slate-200 text-slate-500"><tr><th class="px-3 py-3 font-medium">岗位</th><th class="px-3 py-3 font-medium">方向</th><th class="px-3 py-3 font-medium">外资</th><th class="px-3 py-3 font-medium">城市</th><th class="px-3 py-3 font-medium">匹配分</th><th class="px-3 py-3 font-medium">操作</th></tr></thead>
+                <tbody id="pendingJobsList" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="activeJobsView" class="hidden"><div id="activeJobsBoard" class="mt-5 flex gap-4 overflow-x-auto pb-2"></div></div>
+          <div id="tailorEditor" class="mt-7 hidden border-t border-slate-200 pt-6">
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 id="tailorTitle" class="text-lg font-semibold text-slate-900">生成申请材料</h3><p class="mt-1 text-sm text-slate-500">材料只基于默认简历生成；请审核后再使用。</p></div><button id="closeTailorBtn" type="button" class="text-sm font-medium text-slate-500 hover:text-slate-800">收起</button></div>
+            <p id="tailorStatus" class="mt-3 text-sm text-slate-500"></p>
+            <label class="mt-4 block text-sm font-medium text-slate-700" for="tailoredResumeInput">定制简历副本</label><textarea id="tailoredResumeInput" class="mt-2 min-h-72 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"></textarea>
+            <label class="mt-4 block text-sm font-medium text-slate-700" for="coverLetterInput">求职信</label><textarea id="coverLetterInput" class="mt-2 min-h-52 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"></textarea>
+            <label class="mt-4 block text-sm font-medium text-slate-700" for="changeNotesInput">调整说明（可编辑）</label><textarea id="changeNotesInput" class="mt-2 min-h-28 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"></textarea>
+            <button id="saveDraftBtn" type="button" class="mt-5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">另存为草稿</button>
+          </div>
+        </div>
+      </section>
     </main>
 
     <div id="chatFabWrap" class="fixed bottom-5 right-5 z-50 flex items-end gap-3">
@@ -270,9 +318,33 @@
       const uploadStatus = document.getElementById("uploadStatus");
       const favoritesToggleBtn = document.getElementById("favoritesToggleBtn");
       const profileToggleBtn = document.getElementById("profileToggleBtn");
+      const jobsToggleBtn = document.getElementById("jobsToggleBtn");
       const matcherView = document.getElementById("matcherView");
       const favoritesPanel = document.getElementById("favoritesPanel");
       const profilePanel = document.getElementById("profilePanel");
+      const jobsPanel = document.getElementById("jobsPanel");
+      const closeJobsBtn = document.getElementById("closeJobsBtn");
+      const exportJobsBtn = document.getElementById("exportJobsBtn");
+      const pendingJobsTab = document.getElementById("pendingJobsTab");
+      const activeJobsTab = document.getElementById("activeJobsTab");
+      const pendingJobsView = document.getElementById("pendingJobsView");
+      const activeJobsView = document.getElementById("activeJobsView");
+      const jobsStatus = document.getElementById("jobsStatus");
+      const pendingJobsList = document.getElementById("pendingJobsList");
+      const activeJobsBoard = document.getElementById("activeJobsBoard");
+      const jobDirectionFilter = document.getElementById("jobDirectionFilter");
+      const jobForeignFilter = document.getElementById("jobForeignFilter");
+      const jobLocationFilter = document.getElementById("jobLocationFilter");
+      const jobScoreFilter = document.getElementById("jobScoreFilter");
+      const jobSort = document.getElementById("jobSort");
+      const tailorEditor = document.getElementById("tailorEditor");
+      const tailorTitle = document.getElementById("tailorTitle");
+      const tailorStatus = document.getElementById("tailorStatus");
+      const tailoredResumeInput = document.getElementById("tailoredResumeInput");
+      const coverLetterInput = document.getElementById("coverLetterInput");
+      const changeNotesInput = document.getElementById("changeNotesInput");
+      const saveDraftBtn = document.getElementById("saveDraftBtn");
+      const closeTailorBtn = document.getElementById("closeTailorBtn");
       const closeProfileBtn = document.getElementById("closeProfileBtn");
       const profileList = document.getElementById("profileList");
       const profileEditorTitle = document.getElementById("profileEditorTitle");
@@ -318,6 +390,10 @@
       let savedChats = [];
       let savedResumes = [];
       let editingResumeId = "";
+      let jobs = [];
+      let jobStatuses = [];
+      let selectedTailorJob = null;
+      const activeStages = ["已投", "笔试OA", "一面", "二面", "终面", "Offer", "已拒", "已结束"];
 
       function renderAssistantMarkdown(content) {
         if (!window.marked) return content;
@@ -962,9 +1038,144 @@
         }
       }
 
+      function setJobsStatus(message, isError = false) {
+        jobsStatus.textContent = message;
+        jobsStatus.className = `mt-4 text-sm ${isError ? "text-red-600" : "text-slate-500"}`;
+      }
+
+      function jobScore(job) {
+        const score = Number(job?.matchScore ?? job?.rawExtra?.matchScore);
+        return Number.isFinite(score) ? score : null;
+      }
+
+      function statusForJob(jobKey) {
+        return jobStatuses.find((status) => status.jobKey === jobKey);
+      }
+
+      function setSelectOptions(select, values, label) {
+        const previous = select.value;
+        select.replaceChildren(new Option(label, ""));
+        [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN")).forEach((value) => select.add(new Option(value, value)));
+        select.value = [...select.options].some((option) => option.value === previous) ? previous : "";
+      }
+
+      function renderPendingJobs() {
+        setSelectOptions(jobDirectionFilter, jobs.map((job) => job.direction), "全部方向");
+        setSelectOptions(jobForeignFilter, jobs.map((job) => job.foreignTag), "全部外资标记");
+        setSelectOptions(jobLocationFilter, jobs.map((job) => job.location), "全部城市");
+        const minimumScore = jobScoreFilter.value === "" ? null : Number(jobScoreFilter.value);
+        const filtered = jobs.filter((job) => {
+          const score = jobScore(job);
+          return (!jobDirectionFilter.value || job.direction === jobDirectionFilter.value)
+            && (!jobForeignFilter.value || job.foreignTag === jobForeignFilter.value)
+            && (!jobLocationFilter.value || job.location === jobLocationFilter.value)
+            && (minimumScore === null || (score !== null && score >= minimumScore));
+        });
+        filtered.sort((a, b) => {
+          if (jobSort.value.startsWith("score")) {
+            const left = jobScore(a) ?? -1;
+            const right = jobScore(b) ?? -1;
+            return jobSort.value === "score-asc" ? left - right : right - left;
+          }
+          return new Date(b.firstSeenDate || 0) - new Date(a.firstSeenDate || 0);
+        });
+        pendingJobsList.replaceChildren();
+        if (!filtered.length) {
+          const row = document.createElement("tr");
+          const cell = createTextElement("td", "px-3 py-5 text-slate-500", "没有符合当前筛选条件的岗位。");
+          cell.colSpan = 6; row.append(cell); pendingJobsList.append(row); return;
+        }
+        filtered.forEach((job) => {
+          const row = document.createElement("tr"); row.className = "bg-white";
+          const titleCell = document.createElement("td"); titleCell.className = "px-3 py-4";
+          titleCell.append(createTextElement("p", "font-medium text-slate-800", job.title || "未命名岗位"), createTextElement("p", "mt-1 text-xs text-slate-500", job.company || "公司未知"));
+          if (job.jobUrl) { const link = createTextElement("a", "mt-1 block max-w-xs truncate text-xs text-indigo-700 hover:underline", "查看岗位链接"); link.href = job.jobUrl; link.target = "_blank"; link.rel = "noreferrer"; titleCell.append(link); }
+          const actionCell = document.createElement("td"); actionCell.className = "whitespace-nowrap px-3 py-4";
+          const interestBtn = document.createElement("button"); interestBtn.type = "button"; interestBtn.className = "mr-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-70"; interestBtn.textContent = statusForJob(job.jobKey)?.stage === "待投" ? "已感兴趣" : "感兴趣";
+          interestBtn.addEventListener("click", () => updateJobStage(job, "待投", interestBtn));
+          const appliedBtn = document.createElement("button"); appliedBtn.type = "button"; appliedBtn.className = "mr-2 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70"; appliedBtn.textContent = "标已投";
+          appliedBtn.addEventListener("click", () => updateJobStage(job, "已投", appliedBtn));
+          const tailorBtn = document.createElement("button"); tailorBtn.type = "button"; tailorBtn.className = "rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-70"; tailorBtn.textContent = "生成申请材料";
+          tailorBtn.addEventListener("click", () => generateTailor(job, tailorBtn));
+          actionCell.append(interestBtn, appliedBtn, tailorBtn);
+          row.append(titleCell, createTextElement("td", "px-3 py-4 text-slate-600", job.direction || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.foreignTag || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.location || "—"), createTextElement("td", "px-3 py-4 font-semibold text-slate-800", jobScore(job) === null ? "—" : `${jobScore(job)} 分`), actionCell);
+          pendingJobsList.append(row);
+        });
+      }
+
+      function renderActiveJobs() {
+        activeJobsBoard.replaceChildren();
+        const byKey = new Map(jobs.map((job) => [job.jobKey, job]));
+        const activeStatuses = jobStatuses.filter((status) => activeStages.includes(status.stage));
+        if (!activeStatuses.length) { activeJobsBoard.append(createTextElement("p", "py-5 text-sm text-slate-500", "还没有已投及之后的岗位。")); return; }
+        activeStages.forEach((stage) => {
+          const column = document.createElement("section"); column.className = "w-72 shrink-0 rounded-xl bg-slate-100 p-3";
+          const items = activeStatuses.filter((status) => status.stage === stage);
+          column.append(createTextElement("h3", "font-semibold text-slate-800", `${stage}（${items.length}）`));
+          const list = document.createElement("div"); list.className = "mt-3 space-y-3";
+          items.forEach((status) => {
+            const job = byKey.get(status.jobKey); const card = document.createElement("article"); card.className = "rounded-lg border border-slate-200 bg-white p-3 shadow-sm";
+            card.append(createTextElement("p", "font-medium text-slate-800", job?.title || status.jobKey), createTextElement("p", "mt-1 text-xs text-slate-500", job?.company || "岗位源中暂未找到"));
+            const next = activeStages[activeStages.indexOf(stage) + 1];
+            if (next) { const advance = document.createElement("button"); advance.type = "button"; advance.className = "mt-3 rounded-md border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"; advance.textContent = `推进至${next}`; advance.addEventListener("click", () => updateJobStage(job || { jobKey: status.jobKey }, next, advance)); card.append(advance); }
+            list.append(card);
+          });
+          column.append(list); activeJobsBoard.append(column);
+        });
+      }
+
+      async function loadJobsPanel() {
+        setJobsStatus("正在加载岗位与进度…"); pendingJobsList.replaceChildren(); activeJobsBoard.replaceChildren();
+        try {
+          const [jobsResponse, statusResponse] = await Promise.all([fetch("/api/jobs"), fetch("/api/status")]);
+          const jobData = await jobsResponse.json().catch(() => []); const statusData = await statusResponse.json().catch(() => []);
+          if (!jobsResponse.ok || !Array.isArray(jobData)) throw new Error(jobData.error || "加载岗位列表失败。");
+          if (!statusResponse.ok || !Array.isArray(statusData)) throw new Error(statusData.error || "加载岗位进度失败。");
+          jobs = jobData; jobStatuses = statusData; renderPendingJobs(); renderActiveJobs(); setJobsStatus(`已加载 ${jobs.length} 个岗位。`);
+        } catch (error) { setJobsStatus(error.message || "加载岗位面板失败，请稍后重试。", true); }
+      }
+
+      async function updateJobStage(job, stage, button) {
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/status/${encodeURIComponent(job.jobKey)}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage }) });
+          const status = await response.json().catch(() => ({}));
+          if (!response.ok || !status.jobKey) throw new Error(status.error || "保存岗位进度失败。");
+          const index = jobStatuses.findIndex((item) => item.jobKey === status.jobKey); if (index >= 0) jobStatuses.splice(index, 1, status); else jobStatuses.push(status);
+          renderPendingJobs(); renderActiveJobs(); setJobsStatus(stage === "待投" ? "已标记为感兴趣。" : `已更新为「${stage}」。`);
+        } catch (error) { setJobsStatus(error.message || "保存岗位进度失败，请稍后重试。", true); button.disabled = false; }
+      }
+
+      async function generateTailor(job, button) {
+        if (!job.jdText?.trim()) { setJobsStatus("该岗位暂无 JD 正文，无法生成申请材料。", true); return; }
+        button.disabled = true; button.textContent = "生成中…"; tailorEditor.classList.remove("hidden"); tailorTitle.textContent = `正在为「${job.title}」生成材料`; tailorStatus.textContent = "正在读取默认简历并生成材料…";
+        try {
+          let defaultResume = savedResumes.find((resume) => resume.isDefault);
+          if (!defaultResume) { const response = await fetch("/api/resumes"); const resumes = await response.json().catch(() => []); if (!response.ok || !Array.isArray(resumes)) throw new Error(resumes.error || "读取默认简历失败。"); savedResumes = resumes; defaultResume = resumes.find((resume) => resume.isDefault); }
+          if (!defaultResume?.resumeText?.trim()) throw new Error("请先在「我的简历」中保存并设定默认简历。");
+          const response = await fetch("/api/agent/tailor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jdText: job.jdText, resumeText: defaultResume.resumeText }) });
+          const result = await response.json().catch(() => ({})); if (!response.ok || typeof result.tailoredResume !== "string" || typeof result.coverLetter !== "string") throw new Error(result.error || "生成申请材料失败。");
+          selectedTailorJob = { ...job, baseResumeId: defaultResume.id }; tailoredResumeInput.value = result.tailoredResume; coverLetterInput.value = result.coverLetter; changeNotesInput.value = Array.isArray(result.changeNotes) ? result.changeNotes.join("\n") : ""; tailorTitle.textContent = `申请材料：${job.title}`; tailorStatus.textContent = "材料已生成，可编辑后另存为草稿。"; tailorEditor.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (error) { tailorStatus.className = "mt-3 text-sm text-red-600"; tailorStatus.textContent = error.message || "生成申请材料失败，请稍后重试。"; } finally { button.disabled = false; button.textContent = "生成申请材料"; }
+      }
+
+      async function saveTailorDraft() {
+        if (!selectedTailorJob) return;
+        if (!tailoredResumeInput.value.trim() || !coverLetterInput.value.trim()) { tailorStatus.textContent = "请填写定制简历副本和求职信后再保存。"; tailorStatus.className = "mt-3 text-sm text-red-600"; return; }
+        saveDraftBtn.disabled = true; saveDraftBtn.textContent = "保存中…";
+        try {
+          const response = await fetch("/api/drafts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobKey: selectedTailorJob.jobKey, jobTitle: selectedTailorJob.title || "未命名岗位", jobUrl: selectedTailorJob.jobUrl || null, jdText: selectedTailorJob.jdText, baseResumeId: selectedTailorJob.baseResumeId || null, tailoredResume: tailoredResumeInput.value, coverLetter: coverLetterInput.value, changeNotes: changeNotesInput.value }) });
+          const draft = await response.json().catch(() => ({})); if (!response.ok || !draft.id) throw new Error(draft.error || "保存草稿失败。");
+          tailorStatus.className = "mt-3 text-sm text-emerald-700"; tailorStatus.textContent = "草稿已保存并关联当前岗位。";
+        } catch (error) { tailorStatus.className = "mt-3 text-sm text-red-600"; tailorStatus.textContent = error.message || "保存草稿失败，请稍后重试。"; } finally { saveDraftBtn.disabled = false; saveDraftBtn.textContent = "另存为草稿"; }
+      }
+
+      function showJobs() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.remove("hidden"); loadJobsPanel(); }
+
       function showFavorites() {
         matcherView.classList.add("hidden");
         profilePanel.classList.add("hidden");
+        jobsPanel.classList.add("hidden");
         favoritesPanel.classList.remove("hidden");
         showFavoritesList();
         loadFavorites();
@@ -973,6 +1184,7 @@
       function showMatcher() {
         favoritesPanel.classList.add("hidden");
         profilePanel.classList.add("hidden");
+        jobsPanel.classList.add("hidden");
         matcherView.classList.remove("hidden");
       }
 
@@ -1087,6 +1299,7 @@
       function showProfile() {
         matcherView.classList.add("hidden");
         favoritesPanel.classList.add("hidden");
+        jobsPanel.classList.add("hidden");
         profilePanel.classList.remove("hidden");
         setProfileStatus("正在加载简历列表…");
         loadResumes();
@@ -1127,8 +1340,31 @@
 
       favoritesToggleBtn.addEventListener("click", showFavorites);
       profileToggleBtn.addEventListener("click", showProfile);
+      jobsToggleBtn.addEventListener("click", showJobs);
       closeFavoritesBtn.addEventListener("click", showMatcher);
       closeProfileBtn.addEventListener("click", showMatcher);
+      closeJobsBtn.addEventListener("click", showMatcher);
+      pendingJobsTab.addEventListener("click", () => {
+        pendingJobsView.classList.remove("hidden"); activeJobsView.classList.add("hidden");
+        pendingJobsTab.className = "border-b-2 border-indigo-600 px-3 py-2 text-sm font-semibold text-indigo-700";
+        activeJobsTab.className = "border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 hover:text-indigo-700";
+      });
+      activeJobsTab.addEventListener("click", () => {
+        pendingJobsView.classList.add("hidden"); activeJobsView.classList.remove("hidden");
+        activeJobsTab.className = "border-b-2 border-indigo-600 px-3 py-2 text-sm font-semibold text-indigo-700";
+        pendingJobsTab.className = "border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 hover:text-indigo-700";
+      });
+      [jobDirectionFilter, jobForeignFilter, jobLocationFilter, jobScoreFilter, jobSort].forEach((control) => control.addEventListener("change", renderPendingJobs));
+      closeTailorBtn.addEventListener("click", () => tailorEditor.classList.add("hidden"));
+      saveDraftBtn.addEventListener("click", saveTailorDraft);
+      exportJobsBtn.addEventListener("click", async () => {
+        exportJobsBtn.disabled = true; exportJobsBtn.textContent = "导出中…"; setJobsStatus("正在生成导出文件…");
+        try {
+          const response = await fetch("/api/export");
+          if (!response.ok) { const result = await response.json().catch(() => ({})); throw new Error(result.error || "导出岗位与状态失败。"); }
+          const url = URL.createObjectURL(await response.blob()); const link = document.createElement("a"); link.href = url; link.download = "jobs-and-status.csv"; document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url); setJobsStatus("导出已开始下载。");
+        } catch (error) { setJobsStatus(error.message || "导出岗位与状态失败，请稍后重试。", true); } finally { exportJobsBtn.disabled = false; exportJobsBtn.textContent = "导出岗位与状态"; }
+      });
       backToFavoritesBtn.addEventListener("click", showFavoritesList);
       saveProfileBtn.addEventListener("click", saveProfile);
       cancelProfileEditBtn.addEventListener("click", resetProfileEditor);
