@@ -225,9 +225,9 @@
               <select id="jobSheetFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">默认 sheet</option></select>
               <input id="jobSearchFilter" type="search" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索公司或职位" />
               <input id="jobDateFilter" type="date" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" aria-label="按爬取日期筛选" />
-              <select id="jobDirectionFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部方向</option></select>
-              <select id="jobForeignFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部外资标记</option></select>
-              <select id="jobLocationFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部城市</option></select>
+              <input id="jobDirectionSearch" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索方向（可多选）" /><select id="jobDirectionFilter" multiple class="min-h-20 rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
+              <input id="jobForeignSearch" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索外资标记（可多选）" /><select id="jobForeignFilter" multiple class="min-h-20 rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
+              <input id="jobLocationSearch" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索城市（可多选）" /><select id="jobLocationFilter" multiple class="min-h-20 rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
               <select id="jobScoreFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部匹配分</option><option value="80">80 分及以上</option><option value="60">60 分及以上</option><option value="0">有匹配分</option></select>
               <select id="jobSort" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="date-desc">按首次出现（最新）</option><option value="score-desc">按匹配分（高到低）</option><option value="score-asc">按匹配分（低到高）</option></select>
             </div>
@@ -237,6 +237,7 @@
                 <tbody id="pendingJobsList" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
+            <div id="pendingJobsPagination" class="mt-4 flex flex-wrap items-center justify-end gap-2"></div>
           </div>
           <div id="historyJobsView" class="hidden"><div class="mt-4 flex justify-end"><select id="historyJobSort" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="date">按分析时间</option><option value="score">按匹配分</option></select></div><div id="historyJobsList" class="mt-4 space-y-3"></div></div>
           <div id="recordFavoritesView" class="hidden"><div id="recordFavoritesList" class="mt-5 space-y-3"></div></div>
@@ -379,10 +380,14 @@
       const activeJobsView = document.getElementById("activeJobsView");
       const jobsStatus = document.getElementById("jobsStatus");
       const pendingJobsList = document.getElementById("pendingJobsList");
+      const pendingJobsPagination = document.getElementById("pendingJobsPagination");
       const activeJobsBoard = document.getElementById("activeJobsBoard");
       const jobDirectionFilter = document.getElementById("jobDirectionFilter");
+      const jobDirectionSearch = document.getElementById("jobDirectionSearch");
       const jobForeignFilter = document.getElementById("jobForeignFilter");
+      const jobForeignSearch = document.getElementById("jobForeignSearch");
       const jobLocationFilter = document.getElementById("jobLocationFilter");
+      const jobLocationSearch = document.getElementById("jobLocationSearch");
       const jobScoreFilter = document.getElementById("jobScoreFilter");
       const jobSort = document.getElementById("jobSort");
       const jobSheetFilter = document.getElementById("jobSheetFilter");
@@ -481,6 +486,7 @@
       let editingResumeId = "";
       let jobs = [];
       let jobRecords = [];
+      let pendingJobsPage = 1;
       let selectedTailorJob = null;
       let generatorJob = null;
       let generatorResumes = [];
@@ -1160,23 +1166,23 @@
         return jobRecords.find((record) => record.jobKey === jobKey);
       }
 
-      function setSelectOptions(select, values, label) {
-        const previous = select.value;
-        select.replaceChildren(new Option(label, ""));
-        [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN")).forEach((value) => select.add(new Option(value, value)));
-        select.value = [...select.options].some((option) => option.value === previous) ? previous : "";
+      function setSelectOptions(select, values, search = "") {
+        const previous = [...select.selectedOptions].map((option) => option.value);
+        const query = search.trim().toLowerCase(); select.replaceChildren();
+        [...new Set(values.filter(Boolean))].filter((value) => previous.includes(value) || !query || value.toLowerCase().includes(query)).sort((a, b) => a.localeCompare(b, "zh-CN")).forEach((value) => select.add(new Option(value, value, false, previous.includes(value))));
       }
 
       function renderPendingJobs() {
-        setSelectOptions(jobDirectionFilter, jobs.map((job) => job.direction), "全部方向");
-        setSelectOptions(jobForeignFilter, jobs.map((job) => job.foreignTag), "全部外资标记");
-        setSelectOptions(jobLocationFilter, jobs.map((job) => job.location), "全部城市");
+        setSelectOptions(jobDirectionFilter, jobs.map((job) => job.direction), jobDirectionSearch.value);
+        setSelectOptions(jobForeignFilter, jobs.map((job) => job.foreignTag), jobForeignSearch.value);
+        setSelectOptions(jobLocationFilter, jobs.map((job) => job.location), jobLocationSearch.value);
+        const directions = [...jobDirectionFilter.selectedOptions].map((option) => option.value); const foreignTags = [...jobForeignFilter.selectedOptions].map((option) => option.value); const locations = [...jobLocationFilter.selectedOptions].map((option) => option.value);
         const minimumScore = jobScoreFilter.value === "" ? null : Number(jobScoreFilter.value);
         const filtered = jobs.filter((job) => {
           const score = jobScore(job);
-          return (!jobDirectionFilter.value || job.direction === jobDirectionFilter.value)
-            && (!jobForeignFilter.value || job.foreignTag === jobForeignFilter.value)
-            && (!jobLocationFilter.value || job.location === jobLocationFilter.value)
+          return (!directions.length || directions.includes(job.direction))
+            && (!foreignTags.length || foreignTags.includes(job.foreignTag))
+            && (!locations.length || locations.includes(job.location))
             && (!jobDateFilter.value || String(job.firstSeenDate || "").slice(0, 10) === jobDateFilter.value)
             && (!jobSearchFilter.value.trim() || `${job.title || ""} ${job.company || ""}`.toLowerCase().includes(jobSearchFilter.value.trim().toLowerCase()))
             && (minimumScore === null || (score !== null && score >= minimumScore));
@@ -1189,13 +1195,14 @@
           }
           return new Date(b.firstSeenDate || 0) - new Date(a.firstSeenDate || 0);
         });
-        pendingJobsList.replaceChildren();
+        const pageCount = Math.max(1, Math.ceil(filtered.length / 20)); pendingJobsPage = Math.min(pendingJobsPage, pageCount); const pageJobs = filtered.slice((pendingJobsPage - 1) * 20, pendingJobsPage * 20);
+        pendingJobsList.replaceChildren(); pendingJobsPagination.replaceChildren();
         if (!filtered.length) {
           const row = document.createElement("tr");
           const cell = createTextElement("td", "px-3 py-5 text-slate-500", "没有符合当前筛选条件的岗位。");
           cell.colSpan = 6; row.append(cell); pendingJobsList.append(row); return;
         }
-        filtered.forEach((job) => {
+        pageJobs.forEach((job) => {
           const row = document.createElement("tr"); row.className = "bg-white";
           const titleCell = document.createElement("td"); titleCell.className = "px-3 py-4";
           titleCell.append(createTextElement("p", "font-medium text-slate-800", job.title || "未命名岗位"), createTextElement("p", "mt-1 text-xs text-slate-500", job.company || "公司未知"));
@@ -1207,18 +1214,17 @@
           if (record?.analyzedAt) badges.append(createTextElement("span", "rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700", "已分析"));
           if (record && record.stage !== "待投") badges.append(createTextElement("span", "rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700", "追踪中"));
           titleCell.append(badges);
-          const interestBtn = document.createElement("button"); interestBtn.type = "button"; interestBtn.className = "mr-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-70"; interestBtn.textContent = record?.stage === "待投" ? "已感兴趣" : "感兴趣";
-          interestBtn.addEventListener("click", () => updateJobStage(job, "待投", interestBtn));
           const appliedBtn = document.createElement("button"); appliedBtn.type = "button"; appliedBtn.className = "mr-2 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70"; appliedBtn.textContent = "标已投";
           appliedBtn.addEventListener("click", () => updateJobStage(job, "已投", appliedBtn));
           const favoriteBtn = document.createElement("button"); favoriteBtn.type = "button"; favoriteBtn.className = "mr-2 rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-70"; favoriteBtn.textContent = record?.favorited ? "取消收藏" : "收藏";
           favoriteBtn.addEventListener("click", () => toggleRecordFavorite(job, !record?.favorited, favoriteBtn));
           const tailorBtn = document.createElement("button"); tailorBtn.type = "button"; tailorBtn.className = "rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-70"; tailorBtn.textContent = "生成申请材料";
           tailorBtn.addEventListener("click", () => generateTailor(job, tailorBtn));
-          actionCell.append(interestBtn, appliedBtn, favoriteBtn, tailorBtn);
+          actionCell.append(appliedBtn, favoriteBtn, tailorBtn);
           row.append(titleCell, createTextElement("td", "px-3 py-4 text-slate-600", job.direction || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.foreignTag || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.location || "—"), createTextElement("td", "px-3 py-4 font-semibold text-slate-800", jobScore(job) === null ? "—" : `${jobScore(job)} 分`), actionCell);
           pendingJobsList.append(row);
         });
+        if (filtered.length > 20) { const previous = document.createElement("button"); previous.type = "button"; previous.className = "rounded border px-3 py-1 text-sm disabled:opacity-50"; previous.textContent = "上一页"; previous.disabled = pendingJobsPage === 1; previous.addEventListener("click", () => { pendingJobsPage -= 1; renderPendingJobs(); }); const page = createTextElement("span", "px-2 py-1 text-sm text-slate-600", `${pendingJobsPage} / ${pageCount}`); const next = document.createElement("button"); next.type = "button"; next.className = "rounded border px-3 py-1 text-sm disabled:opacity-50"; next.textContent = "下一页"; next.disabled = pendingJobsPage === pageCount; next.addEventListener("click", () => { pendingJobsPage += 1; renderPendingJobs(); }); pendingJobsPagination.append(previous, page, next); }
       }
 
       function renderActiveJobs() {
@@ -1762,8 +1768,8 @@
       historyJobsTab.addEventListener("click", () => showJobsBoard("history"));
       recordFavoritesTab.addEventListener("click", () => showJobsBoard("favorites"));
       activeJobsTab.addEventListener("click", () => showJobsBoard("active"));
-      [jobDirectionFilter, jobForeignFilter, jobLocationFilter, jobScoreFilter, jobSort, jobDateFilter].forEach((control) => control.addEventListener("change", renderPendingJobs));
-      jobSearchFilter.addEventListener("input", renderPendingJobs);
+      [jobDirectionFilter, jobForeignFilter, jobLocationFilter, jobScoreFilter, jobSort, jobDateFilter].forEach((control) => control.addEventListener("change", () => { pendingJobsPage = 1; renderPendingJobs(); }));
+      [jobSearchFilter, jobDirectionSearch, jobForeignSearch, jobLocationSearch].forEach((control) => control.addEventListener("input", () => { pendingJobsPage = 1; renderPendingJobs(); }));
       jobSheetFilter.addEventListener("change", loadJobsPanel);
       historyJobSort.addEventListener("change", renderHistoryJobs);
       closeTailorBtn.addEventListener("click", () => tailorEditor.classList.add("hidden"));

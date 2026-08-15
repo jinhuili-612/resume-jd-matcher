@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { LOCAL_USER_ID, listJobRecords, listStatuses, saveJobRecords } from './data/repo.js';
+import { LOCAL_USER_ID, listFavorites, listJobRecords, listStatuses, saveJobRecords } from './data/repo.js';
+import { createJobKey } from './jobsource/index.js';
 
 export const RECORD_STAGES = new Set(['待投', '已投', '笔试OA', '一面', '二面', '终面', 'Offer', '已拒', '已结束']);
 export const RECORD_FIELDS = new Set(['name', 'title', 'company', 'location', 'jobUrl', 'isSearchPage', 'jdText', 'matchScore', 'matchDetail', 'analyzedAt', 'favorited', 'favoritedAt', 'stage', 'draftId', 'note']);
@@ -83,6 +83,28 @@ export async function migrateLegacyStatuses(userId = LOCAL_USER_ID) {
       draftId: optionalText(status.draftId), note: text(status.note), createdAt: updatedAt, updatedAt,
     });
     changed = true;
+  });
+  if (changed) await saveJobRecords(records, userId);
+}
+
+export async function migrateLegacyFavorites(userId = LOCAL_USER_ID) {
+  const [records, favorites] = await Promise.all([listJobRecords(userId), listFavorites(userId)]);
+  const byKey = new Map(records.map((record) => [record.jobKey, record]));
+  let changed = false;
+  favorites.forEach((favorite) => {
+    if (!favorite || typeof favorite !== 'object') return;
+    const title = text(favorite.jobTitle); const company = text(favorite.company || favorite.jobCompany);
+    const jobKey = text(favorite.jobKey) || createJobKey(title, company);
+    if (!jobKey) return;
+    const at = text(favorite.createdAt) || new Date().toISOString();
+    const existing = byKey.get(jobKey);
+    if (existing) {
+      if (!existing.favorited || !existing.jdText) { existing.favorited = true; existing.favoritedAt = existing.favoritedAt || at; existing.jdText = existing.jdText || text(favorite.jdText); existing.title = existing.title || title; existing.company = existing.company || company; existing.updatedAt = new Date().toISOString(); changed = true; }
+      return;
+    }
+    const record = newRecord(jobKey, { title, company, jobUrl: text(favorite.jobUrl) || null, jdText: text(favorite.jdText), favorited: true, favoritedAt: at, matchScore: Number.isFinite(favorite.matchScore) ? favorite.matchScore : null, matchDetail: favorite.analysis && typeof favorite.analysis === 'object' ? favorite.analysis : {} }, userId, at);
+    applyUpdates(record, { favorited: true, favoritedAt: at, matchScore: Number.isFinite(favorite.matchScore) ? favorite.matchScore : null, matchDetail: favorite.analysis && typeof favorite.analysis === 'object' ? favorite.analysis : {} }, at);
+    records.push(record); byKey.set(jobKey, record); changed = true;
   });
   if (changed) await saveJobRecords(records, userId);
 }
