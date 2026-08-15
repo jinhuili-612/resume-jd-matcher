@@ -256,6 +256,13 @@
         </div>
       </section>
 
+      <section id="jobDetailPanel" class="hidden" aria-live="polite">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <button id="backToJobsFromDetailBtn" type="button" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回岗位面板</button>
+          <div id="jobDetailContent" class="mt-5"></div>
+        </div>
+      </section>
+
       <section id="generatorPanel" class="hidden" aria-live="polite">
         <div class="mx-auto max-w-5xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
           <div class="flex flex-wrap items-start justify-between gap-3">
@@ -372,6 +379,9 @@
       const favoritesPanel = document.getElementById("favoritesPanel");
       const profilePanel = document.getElementById("profilePanel");
       const jobsPanel = document.getElementById("jobsPanel");
+      const jobDetailPanel = document.getElementById("jobDetailPanel");
+      const jobDetailContent = document.getElementById("jobDetailContent");
+      const backToJobsFromDetailBtn = document.getElementById("backToJobsFromDetailBtn");
       const closeJobsBtn = document.getElementById("closeJobsBtn");
       const exportJobsBtn = document.getElementById("exportJobsBtn");
       const draftsToggleBtn = document.getElementById("draftsToggleBtn");
@@ -1292,7 +1302,7 @@
           const list = document.createElement("div"); list.className = "mt-3 space-y-3";
           items.forEach((status) => {
             const job = byKey.get(status.jobKey); const card = document.createElement("article"); card.className = "rounded-lg border border-slate-200 bg-white p-3 shadow-sm";
-            card.append(createTextElement("p", "font-medium text-slate-800", job?.title || status.jobKey), createTextElement("p", "mt-1 text-xs text-slate-500", job?.company || "岗位源中暂未找到"));
+            const detail = createTextElement("button", "text-left font-medium text-indigo-700 hover:underline", job?.title || status.title || status.jobKey); detail.type = "button"; detail.addEventListener("click", () => openJobDetail(job || status)); card.append(detail, createTextElement("p", "mt-1 text-xs text-slate-500", job?.company || status.company || "岗位源中暂未找到"));
             const next = activeStages[activeStages.indexOf(stage) + 1];
             if (next) { const advance = document.createElement("button"); advance.type = "button"; advance.className = "mt-3 mr-2 rounded-md border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"; advance.textContent = `推进至${next}`; advance.addEventListener("click", () => updateJobStage(job || status, next, advance)); card.append(advance); }
             const remove = document.createElement("button"); remove.type = "button"; remove.className = "mt-3 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"; remove.textContent = "移出追踪"; remove.addEventListener("click", () => updateJobStage(job || status, "待投", remove)); card.append(remove);
@@ -1352,9 +1362,10 @@
 
       function recordActionRow(record) {
         const row = document.createElement("div"); row.className = "mt-3 flex flex-wrap gap-2";
+        const detail = document.createElement("button"); detail.type = "button"; detail.className = "rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"; detail.textContent = "详情"; detail.addEventListener("click", () => openJobDetail(record));
         const favorite = document.createElement("button"); favorite.type = "button"; favorite.className = "rounded-md border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50"; favorite.textContent = record.favorited ? "取消收藏" : "收藏"; favorite.addEventListener("click", () => toggleRecordFavorite(record, !record.favorited, favorite));
         const generate = document.createElement("button"); generate.type = "button"; generate.className = "rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"; generate.textContent = "生成申请材料"; generate.addEventListener("click", () => generateTailor(record, generate));
-        const apply = document.createElement("button"); apply.type = "button"; apply.className = "rounded-md border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"; apply.textContent = "标已投"; apply.addEventListener("click", () => updateJobStage(record, "已投", apply)); row.append(favorite, generate, apply); return row;
+        const apply = document.createElement("button"); apply.type = "button"; apply.className = "rounded-md border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"; apply.textContent = "标已投"; apply.addEventListener("click", () => updateJobStage(record, "已投", apply)); row.append(detail, favorite, generate, apply); return row;
       }
 
       function renderHistoryJobs() {
@@ -1368,6 +1379,45 @@
         recordFavoritesList.replaceChildren(); const records = jobRecords.filter((record) => record.favorited);
         if (!records.length) { recordFavoritesList.append(createTextElement("p", "py-5 text-sm text-slate-500", "还没有收藏岗位。")); return; }
         records.forEach((record) => { const item = document.createElement("article"); item.className = "rounded-xl border border-slate-200 p-4"; item.append(createTextElement("h3", "font-semibold text-slate-900", record.name || record.title || "未命名岗位"), createTextElement("p", "mt-1 text-sm text-slate-500", record.company || "公司未知"), recordActionRow(record)); recordFavoritesList.append(item); });
+      }
+
+      async function openJobDetail(job) {
+        jobDetailContent.replaceChildren(createTextElement("p", "text-sm text-slate-500", "正在加载岗位详情…"));
+        matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); draftsPanel.classList.add("hidden"); jobDetailPanel.classList.remove("hidden");
+        try {
+          const [recordResponse, draftsResponse] = await Promise.all([fetch(`/api/records/${encodeURIComponent(job.jobKey)}`), fetch(`/api/drafts?jobKey=${encodeURIComponent(job.jobKey)}`)]);
+          const record = await recordResponse.json().catch(() => ({})); const drafts = await draftsResponse.json().catch(() => []);
+          if (!recordResponse.ok || !record.jobKey) throw new Error(record.error || "读取岗位详情失败。");
+          renderJobDetail(record, Array.isArray(drafts) ? drafts : []);
+        } catch (error) { jobDetailContent.replaceChildren(createTextElement("p", "text-sm text-red-600", error.message || "读取岗位详情失败，请稍后重试。")); }
+      }
+
+      function renderJobDetail(record, drafts) {
+        const sourceJob = jobs.find((job) => job.jobKey === record.jobKey) || record;
+        const container = document.createElement("div"); container.className = "space-y-6";
+        const header = document.createElement("section"); header.className = "rounded-xl border border-slate-200 p-5";
+        const name = document.createElement("input"); name.value = record.name || record.title || "未命名岗位"; name.className = "w-full rounded-md border border-transparent px-1 py-1 text-xl font-bold text-slate-900 focus:border-indigo-300 focus:outline-none";
+        name.addEventListener("blur", async () => { const value = name.value.trim(); if (value && value !== record.name) { try { await patchRecord(record.jobKey, { name: value }); setJobsStatus("岗位名称已保存。"); } catch (error) { setJobsStatus(error.message || "保存名称失败。", true); } } });
+        const info = createTextElement("p", "mt-2 text-sm leading-7 text-slate-600", [record.company || "公司未知", record.location || sourceJob.location || "地点未知", sourceJob.foreignTag ? `外资：${sourceJob.foreignTag}` : "", `阶段：${record.stage || "待投"}`, record.favorited ? "已收藏" : "未收藏"].filter(Boolean).join(" · "));
+        header.append(name, info);
+        if (record.jobUrl || sourceJob.jobUrl) { const link = createTextElement("a", "mt-3 inline-block text-sm text-indigo-700 hover:underline", "查看岗位链接"); link.href = record.jobUrl || sourceJob.jobUrl; link.target = "_blank"; link.rel = "noreferrer"; header.append(link); }
+        const actions = document.createElement("div"); actions.className = "mt-4 flex flex-wrap gap-2";
+        const favorite = createTextElement("button", "rounded-lg border border-amber-200 px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50", record.favorited ? "取消收藏" : "收藏"); favorite.type = "button"; favorite.addEventListener("click", async () => { try { await patchRecord(record.jobKey, { favorited: !record.favorited }); await openJobDetail(record); renderPendingJobs(); renderHistoryJobs(); renderRecordFavorites(); } catch (error) { setJobsStatus(error.message || "保存收藏失败。", true); } });
+        const rematch = createTextElement("button", "rounded-lg border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50", "再次匹配"); rematch.type = "button"; rematch.addEventListener("click", () => openBoardMatch(record, record));
+        const generate = createTextElement("button", "rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700", "生成新材料"); generate.type = "button"; generate.addEventListener("click", () => generateTailor({ ...sourceJob, ...record }, generate));
+        const apply = createTextElement("button", "rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50", record.stage === "待投" ? "标已投" : "推进阶段"); apply.type = "button"; apply.addEventListener("click", async () => { const next = record.stage === "待投" ? "已投" : activeStages[activeStages.indexOf(record.stage) + 1]; if (!next) return setJobsStatus("当前已是最后阶段。"); try { await patchRecord(record.jobKey, { stage: next }); await openJobDetail(record); renderPendingJobs(); renderHistoryJobs(); renderRecordFavorites(); renderActiveJobs(); } catch (error) { setJobsStatus(error.message || "保存岗位进度失败。", true); } });
+        const remove = createTextElement("button", "rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50", "移出追踪"); remove.type = "button"; remove.addEventListener("click", async () => { try { await patchRecord(record.jobKey, { stage: "待投" }); await openJobDetail(record); renderPendingJobs(); renderHistoryJobs(); renderRecordFavorites(); renderActiveJobs(); } catch (error) { setJobsStatus(error.message || "保存岗位进度失败。", true); } });
+        actions.append(favorite, rematch, generate, apply, remove); header.append(actions); container.append(header);
+
+        const history = document.createElement("section"); history.className = "rounded-xl border border-slate-200 p-5"; history.append(createTextElement("h3", "font-semibold text-slate-900", "匹配历史"));
+        const historyItems = Array.isArray(record.analysisHistory) ? [...record.analysisHistory].reverse() : [];
+        if (!historyItems.length) history.append(createTextElement("p", "mt-3 text-sm text-slate-500", "还没有匹配记录。"));
+        historyItems.forEach((item) => { const detail = document.createElement("details"); detail.className = "mt-3 rounded-lg border border-slate-200 p-3"; const summary = createTextElement("summary", "cursor-pointer text-sm font-medium text-slate-800", `${formatFavoriteTime(item.at)} · ${item.resumeName || "简历未知"} · ${item.matchScore ?? "—"} 分`); const output = createTextElement("pre", "mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-3 text-xs leading-5 text-slate-700", JSON.stringify(item.output || item.matchDetail || {}, null, 2)); detail.append(summary, output); history.append(detail); }); container.append(history);
+
+        const materials = document.createElement("section"); materials.className = "rounded-xl border border-slate-200 p-5"; materials.append(createTextElement("h3", "font-semibold text-slate-900", "申请材料"));
+        if (!drafts.length) materials.append(createTextElement("p", "mt-3 text-sm text-slate-500", "还没有该岗位的申请材料。"));
+        drafts.forEach((draft) => { const item = document.createElement("details"); item.className = "mt-3 rounded-lg border border-slate-200 p-3"; const summary = createTextElement("summary", "cursor-pointer text-sm font-medium text-slate-800", `更新于 ${formatFavoriteTime(draft.updatedAt)}`); const resume = document.createElement("textarea"); resume.className = "mt-3 min-h-36 w-full rounded-lg border border-slate-200 p-3 text-sm"; resume.value = draft.tailoredResume || ""; const cover = document.createElement("textarea"); cover.className = "mt-3 min-h-28 w-full rounded-lg border border-slate-200 p-3 text-sm"; cover.value = draft.coverLetter || ""; const draftActions = document.createElement("div"); draftActions.className = "mt-3 flex flex-wrap gap-2"; const save = createTextElement("button", "rounded border border-indigo-200 px-3 py-1.5 text-sm text-indigo-700", "保存"); save.type = "button"; save.addEventListener("click", async () => { const response = await fetch(`/api/drafts/${encodeURIComponent(draft.id)}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tailoredResume: resume.value, coverLetter: cover.value }) }); if (!response.ok) setJobsStatus("保存草稿失败。", true); else setJobsStatus("草稿已保存。"); }); const copy = createTextElement("button", "rounded border border-slate-200 px-3 py-1.5 text-sm text-slate-700", "复制"); copy.type = "button"; copy.addEventListener("click", () => navigator.clipboard.writeText(`${resume.value}\n\n${cover.value}`).then(() => setJobsStatus("已复制材料。"), () => setJobsStatus("复制失败，请手动复制。", true))); const del = createTextElement("button", "rounded border border-red-200 px-3 py-1.5 text-sm text-red-700", "删除"); del.type = "button"; del.addEventListener("click", async () => { const response = await fetch(`/api/drafts/${encodeURIComponent(draft.id)}`, { method: "DELETE" }); if (!response.ok) return setJobsStatus("删除草稿失败。", true); await openJobDetail(record); }); draftActions.append(save, copy, del); item.append(summary, createTextElement("label", "mt-3 block text-sm font-medium text-slate-700", "定制简历"), resume, createTextElement("label", "mt-3 block text-sm font-medium text-slate-700", "求职信"), cover, draftActions); materials.append(item); }); container.append(materials);
+        jobDetailContent.replaceChildren(container);
       }
 
       function requestManualJd(message = "") {
@@ -1515,7 +1565,7 @@
         resumePartStatus.textContent = ""; coverPartStatus.textContent = ""; resumePartStatus.className = "mt-3 hidden text-sm text-slate-500"; coverPartStatus.className = "mt-3 hidden text-sm text-slate-500"; saveGeneratorDraftStatus.textContent = "";
         [generateResumePartBtn, generateCoverPartBtn].forEach((partButton) => { delete partButton.dataset.loading; partButton.disabled = true; partButton.textContent = "生成"; });
         finishGeneratorProgress("resume", false); finishGeneratorProgress("cover", false);
-        matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); generatorPanel.classList.remove("hidden");
+        matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); jobDetailPanel.classList.add("hidden"); generatorPanel.classList.remove("hidden");
         setGeneratorStatus("正在加载基础简历…");
         try {
           const response = await fetch("/api/resumes");
@@ -1636,14 +1686,15 @@
         actions.append(save, copyResume, copyCover, remove, status); detail.append(resumeLabel, resumeInput, coverLabel, coverInput, actions); draftDetail.replaceChildren(detail); draftsListView.classList.add("hidden"); draftDetailView.classList.remove("hidden");
       }
 
-      function showDrafts() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); draftsPanel.classList.remove("hidden"); showDraftsList(); loadDrafts(); }
+      function showDrafts() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); jobDetailPanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); draftsPanel.classList.remove("hidden"); showDraftsList(); loadDrafts(); }
 
-      function showJobs() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); draftsPanel.classList.add("hidden"); jobsPanel.classList.remove("hidden"); loadJobsPanel(); }
+      function showJobs() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobDetailPanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); draftsPanel.classList.add("hidden"); jobsPanel.classList.remove("hidden"); loadJobsPanel(); }
 
       function showFavorites() {
         matcherView.classList.add("hidden");
         profilePanel.classList.add("hidden");
         jobsPanel.classList.add("hidden");
+        jobDetailPanel.classList.add("hidden");
         generatorPanel.classList.add("hidden");
         draftsPanel.classList.add("hidden");
         favoritesPanel.classList.remove("hidden");
@@ -1655,6 +1706,7 @@
         favoritesPanel.classList.add("hidden");
         profilePanel.classList.add("hidden");
         jobsPanel.classList.add("hidden");
+        jobDetailPanel.classList.add("hidden");
         generatorPanel.classList.add("hidden");
         draftsPanel.classList.add("hidden");
         matcherView.classList.remove("hidden");
@@ -1772,6 +1824,7 @@
         matcherView.classList.add("hidden");
         favoritesPanel.classList.add("hidden");
         jobsPanel.classList.add("hidden");
+        jobDetailPanel.classList.add("hidden");
         generatorPanel.classList.add("hidden");
         draftsPanel.classList.add("hidden");
         profilePanel.classList.remove("hidden");
@@ -1818,6 +1871,7 @@
       closeProfileBtn.addEventListener("click", showMatcher);
       closeJobsBtn.addEventListener("click", showMatcher);
       backToJobsFromMatcherBtn.addEventListener("click", showJobs);
+      backToJobsFromDetailBtn.addEventListener("click", showJobs);
       draftsToggleBtn.addEventListener("click", showDrafts);
       backToJobsFromDraftsBtn.addEventListener("click", showJobs);
       backToDraftsListBtn.addEventListener("click", showDraftsList);
@@ -1971,17 +2025,6 @@
         if (summary) {
           container.append(createTextElement("p", "mt-5 border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3 text-lg font-medium leading-8 text-indigo-950", `“${summary}”`));
         }
-        const favoriteActions = document.createElement("div");
-        favoriteActions.className = "mt-5 flex flex-wrap items-center gap-3";
-        const saveFavoriteBtn = document.createElement("button");
-        saveFavoriteBtn.type = "button";
-        saveFavoriteBtn.className = "rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70";
-        saveFavoriteBtn.textContent = "收藏";
-        const saveFavoriteStatus = createTextElement("p", "text-sm text-slate-500", "");
-        saveFavoriteBtn.addEventListener("click", () => saveFavorite(analysis, saveFavoriteBtn, saveFavoriteStatus));
-        favoriteActions.append(saveFavoriteBtn, saveFavoriteStatus);
-        container.append(favoriteActions);
-
         const scoreCard = document.createElement("div");
         scoreCard.className = "mt-7 rounded-xl bg-slate-50 p-5";
         scoreCard.append(createTextElement("h3", "text-base font-semibold text-slate-800", "匹配度"));
