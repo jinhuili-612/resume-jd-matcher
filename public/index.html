@@ -259,8 +259,8 @@
           <label for="generatorResumeSelect" class="mt-5 block text-sm font-semibold text-slate-700">选择基础简历</label>
           <select id="generatorResumeSelect" class="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"></select>
           <div class="mt-7 grid gap-6 lg:grid-cols-2">
-            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">优化简历</h3><button id="generateResumePartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="resumePartStatus" class="mt-3 text-sm text-slate-500">空闲</p><label for="generatorResumeOutput" class="sr-only">优化简历结果</label><textarea id="generatorResumeOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的定制简历会显示在这里"></textarea><button id="copyResumePartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="resumePartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
-            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">求职信</h3><button id="generateCoverPartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="coverPartStatus" class="mt-3 text-sm text-slate-500">空闲</p><label for="generatorCoverOutput" class="sr-only">求职信结果</label><textarea id="generatorCoverOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的求职信会显示在这里"></textarea><button id="copyCoverPartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="coverPartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
+            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">优化简历</h3><button id="generateResumePartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="resumePartStatus" class="mt-3 text-sm text-slate-500">空闲</p><div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div id="resumePartProgress" class="h-full w-0 rounded-full bg-indigo-500 transition-[width] duration-300"></div></div><label for="generatorResumeOutput" class="sr-only">优化简历结果</label><textarea id="generatorResumeOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的定制简历会显示在这里"></textarea><button id="copyResumePartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="resumePartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
+            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">求职信</h3><button id="generateCoverPartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="coverPartStatus" class="mt-3 text-sm text-slate-500">空闲</p><div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div id="coverPartProgress" class="h-full w-0 rounded-full bg-indigo-500 transition-[width] duration-300"></div></div><label for="generatorCoverOutput" class="sr-only">求职信结果</label><textarea id="generatorCoverOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的求职信会显示在这里"></textarea><button id="copyCoverPartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="coverPartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
           </div>
           <div class="mt-7 border-t border-slate-200 pt-6"><button id="saveGeneratorDraftBtn" type="button" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70">存为草稿</button><p id="saveGeneratorDraftStatus" class="mt-3 text-sm text-slate-500"></p></div>
         </div>
@@ -390,6 +390,8 @@
       const generateCoverPartBtn = document.getElementById("generateCoverPartBtn");
       const resumePartStatus = document.getElementById("resumePartStatus");
       const coverPartStatus = document.getElementById("coverPartStatus");
+      const resumePartProgress = document.getElementById("resumePartProgress");
+      const coverPartProgress = document.getElementById("coverPartProgress");
       const generatorResumeOutput = document.getElementById("generatorResumeOutput");
       const generatorCoverOutput = document.getElementById("generatorCoverOutput");
       const resumePartNotes = document.getElementById("resumePartNotes");
@@ -448,6 +450,8 @@
       let selectedTailorJob = null;
       let generatorJob = null;
       let generatorResumes = [];
+      let resumeProgressTimer;
+      let coverProgressTimer;
       const activeStages = ["已投", "笔试OA", "一面", "二面", "终面", "Offer", "已拒", "已结束"];
 
       function renderAssistantMarkdown(content) {
@@ -914,6 +918,18 @@
         }
         const summary = favorite.summary || (typeof analysis.summary === "string" ? analysis.summary : "暂无总评");
         detail.append(createTextElement("p", "mt-5 border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3 text-base font-medium leading-7 text-indigo-950", `“${summary}”`));
+        const generatorButton = document.createElement("button");
+        generatorButton.type = "button";
+        generatorButton.className = "mt-4 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-70";
+        generatorButton.textContent = "生成申请材料";
+        generatorButton.addEventListener("click", () => openGenerator({
+          jobKey: favorite.jobKey || "",
+          title: favorite.jobTitle || "未命名岗位",
+          jobUrl: favorite.jobUrl || "",
+          jdText: favorite.jdText || "",
+          isSearchPage: false,
+        }, generatorButton));
+        detail.append(generatorButton);
 
         const scoreCard = document.createElement("section");
         scoreCard.className = "mt-6 rounded-xl bg-slate-50 p-5";
@@ -1275,6 +1291,27 @@
         return generatorResumes.find((resume) => resume.id === generatorResumeSelect.value) || null;
       }
 
+      function updateGeneratorGenerateButtons() {
+        const disabled = !selectedGeneratorResume()?.text?.trim() || !generatorJdInput.value.trim();
+        [generateResumePartBtn, generateCoverPartBtn].forEach((button) => {
+          if (button.dataset.loading === "true") return;
+          button.disabled = disabled;
+        });
+      }
+
+      function progressTimerFor(type) { return type === "resume" ? resumeProgressTimer : coverProgressTimer; }
+      function setProgressTimer(type, timer) { if (type === "resume") resumeProgressTimer = timer; else coverProgressTimer = timer; }
+      function progressElementFor(type) { return type === "resume" ? resumePartProgress : coverPartProgress; }
+      function startGeneratorProgress(type) {
+        clearInterval(progressTimerFor(type));
+        const element = progressElementFor(type); let progress = 8; element.style.width = `${progress}%`;
+        setProgressTimer(type, setInterval(() => { progress = Math.min(88, progress + Math.max(1, (90 - progress) * 0.08)); element.style.width = `${progress}%`; }, 350));
+      }
+      function finishGeneratorProgress(type, succeeded) {
+        clearInterval(progressTimerFor(type)); setProgressTimer(type, undefined);
+        progressElementFor(type).style.width = succeeded ? "100%" : "0%";
+      }
+
       function renderGeneratorResumes() {
         generatorResumeSelect.replaceChildren();
         if (!generatorResumes.length) {
@@ -1285,6 +1322,27 @@
         generatorResumeSelect.disabled = false;
         generatorResumes.forEach((resume) => generatorResumeSelect.add(new Option(`${resume.name}${resume.isDefault ? "（默认）" : ""}`, resume.id)));
         generatorResumeSelect.value = (generatorResumes.find((resume) => resume.isDefault) || generatorResumes[0]).id;
+        updateGeneratorGenerateButtons();
+      }
+
+      async function resolveGeneratorJd() {
+        const existing = generatorJdInput.value.trim();
+        if (existing) return existing;
+        const failureMessage = "链接读取失败,请直接在上方 JD 框粘贴岗位描述。";
+        if (!generatorJob?.jobUrl || generatorJob.isSearchPage) {
+          setGeneratorStatus(failureMessage, true); updateGeneratorGenerateButtons(); return "";
+        }
+        setGeneratorStatus("正在读取链接…");
+        try {
+          const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 16_000);
+          let response;
+          try { response = await fetch("/api/agent/resolve-jd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobUrl: generatorJob.jobUrl }), signal: controller.signal }); } finally { clearTimeout(timeout); }
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || result.needManual || typeof result.jdText !== "string" || !result.jdText.trim()) throw new Error("need-manual");
+          const jdText = result.jdText.trim(); generatorJdInput.value = jdText; generatorJob.jdText = jdText; setGeneratorStatus("已读取岗位 JD。请选择基础简历后生成材料。"); return jdText;
+        } catch {
+          setGeneratorStatus(failureMessage, true); return "";
+        } finally { updateGeneratorGenerateButtons(); }
       }
 
       function renderGeneratorNotes(container, notes) {
@@ -1302,6 +1360,8 @@
         generatorJdInput.value = job.jdText || "";
         generatorResumeOutput.value = ""; generatorCoverOutput.value = ""; renderGeneratorNotes(resumePartNotes, []); renderGeneratorNotes(coverPartNotes, []);
         resumePartStatus.textContent = "空闲"; coverPartStatus.textContent = "空闲"; saveGeneratorDraftStatus.textContent = "";
+        [generateResumePartBtn, generateCoverPartBtn].forEach((partButton) => { delete partButton.dataset.loading; partButton.disabled = true; partButton.textContent = "生成"; });
+        finishGeneratorProgress("resume", false); finishGeneratorProgress("cover", false);
         matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); generatorPanel.classList.remove("hidden");
         setGeneratorStatus("正在加载基础简历…");
         try {
@@ -1311,12 +1371,9 @@
           generatorResumes = resumes.filter((resume) => resume && typeof resume.id === "string" && typeof resume.name === "string" && typeof resume.text === "string");
           renderGeneratorResumes();
           if (!generatorResumes.length) throw new Error("请先在「我的简历」中保存一份基础简历。");
-          if (!generatorJdInput.value.trim()) {
-            setGeneratorStatus("正在获取岗位 JD…");
-            const jdText = await ensureJdText(generatorJob, { onManual: (message) => setGeneratorStatus(message) });
-            generatorJdInput.value = jdText;
-          }
-          setGeneratorStatus("请选择基础简历，然后分别生成优化简历或求职信。");
+          const jdText = generatorJdInput.value.trim() || await resolveGeneratorJd();
+          if (jdText) setGeneratorStatus("请选择基础简历，然后分别生成优化简历或求职信。");
+          updateGeneratorGenerateButtons();
         } catch (error) {
           setGeneratorStatus(error.message || "打开生成页失败，请稍后重试。", true);
         } finally {
@@ -1337,15 +1394,15 @@
         const jdText = generatorJdInput.value.trim();
         if (!resume?.text?.trim()) { status.className = "mt-3 text-sm text-red-600"; status.textContent = "请选择有效的基础简历。"; return; }
         if (!jdText) { status.className = "mt-3 text-sm text-red-600"; status.textContent = "请先填写岗位 JD。"; generatorJdInput.focus(); return; }
-        button.disabled = true; button.innerHTML = '<span class="mr-1 inline-block animate-spin">◌</span>正在生成'; status.className = "mt-3 text-sm text-slate-500"; status.textContent = "正在生成…";
+        button.disabled = true; button.dataset.loading = "true"; button.innerHTML = '<span class="mr-1 inline-block animate-spin">◌</span>正在生成'; status.className = "mt-3 text-sm text-slate-500"; status.textContent = "正在生成…"; startGeneratorProgress(type);
         try {
           const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 65_000);
           let response;
           try { response = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jdText, resumeText: resume.text }), signal: controller.signal }); } finally { clearTimeout(timeout); }
           const result = await response.json().catch(() => ({}));
           if (!response.ok || typeof result[field] !== "string") throw new Error(result.error || "生成失败，请稍后重试。");
-          output.value = result[field]; renderGeneratorNotes(notes, result.changeNotes); status.className = "mt-3 text-sm text-emerald-700"; status.textContent = "已完成，可继续编辑或重新生成。";
-        } catch (error) { status.className = "mt-3 text-sm text-red-600"; status.textContent = error.name === "AbortError" ? "生成超时，请重试。" : (error.message || "生成失败，请稍后重试。"); } finally { button.disabled = false; button.textContent = output.value.trim() ? "重新生成" : "生成"; }
+          output.value = result[field]; renderGeneratorNotes(notes, result.changeNotes); finishGeneratorProgress(type, true); status.className = "mt-3 text-sm text-emerald-700"; status.textContent = "已完成，可继续编辑或重新生成。";
+        } catch (error) { finishGeneratorProgress(type, false); status.className = "mt-3 text-sm text-red-600"; status.textContent = error.name === "AbortError" ? "生成超时，请重试。" : (error.message || "生成失败，请稍后重试。"); } finally { delete button.dataset.loading; button.textContent = output.value.trim() ? "重新生成" : "生成"; updateGeneratorGenerateButtons(); }
       }
 
       async function copyGeneratorPart(output, status) {
@@ -1573,6 +1630,12 @@
       saveDraftBtn.addEventListener("click", saveTailorDraft);
       generateResumePartBtn.addEventListener("click", () => generateGeneratorPart("resume"));
       generateCoverPartBtn.addEventListener("click", () => generateGeneratorPart("cover"));
+      generatorResumeSelect.addEventListener("change", updateGeneratorGenerateButtons);
+      generatorJdInput.addEventListener("input", () => {
+        if (generatorJob) generatorJob.jdText = generatorJdInput.value.trim();
+        if (generatorJdInput.value.trim()) setGeneratorStatus("JD 已填写，可开始生成材料。");
+        updateGeneratorGenerateButtons();
+      });
       copyResumePartBtn.addEventListener("click", () => copyGeneratorPart(generatorResumeOutput, resumePartStatus));
       copyCoverPartBtn.addEventListener("click", () => copyGeneratorPart(generatorCoverOutput, coverPartStatus));
       saveGeneratorDraftBtn.addEventListener("click", saveGeneratorDraft);
