@@ -131,7 +131,14 @@ export async function appendJobAnalysis(jobKey, updates, analysis, { resumeId = 
 
 export async function migrateAnalysisHistoryAndDuplicateRecords(userId = LOCAL_USER_ID) {
   const records = await listJobRecords(userId); const now = new Date().toISOString(); let changed = false;
-  records.forEach((record) => { if (backfillAnalysisHistory(record, now)) changed = true; });
+  records.forEach((record) => {
+    if (backfillAnalysisHistory(record, now)) changed = true;
+    if (record.analysisHistory.length) {
+      const previousAt = record.analyzedAt; const previousScore = record.matchScore;
+      refreshLatestAnalysis(record);
+      if (record.analyzedAt !== previousAt || record.matchScore !== previousScore) changed = true;
+    }
+  });
   const survivors = [];
   for (const record of [...records].sort((left, right) => Number(Boolean(text(right.company))) - Number(Boolean(text(left.company))))) {
     const title = normalizeJobTitle(record.title);

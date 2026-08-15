@@ -212,7 +212,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
               <button id="draftsToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">申请材料</button>
-              <button id="exportJobsBtn" type="button" class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100">导出岗位与状态</button>
+              <button id="exportJobsBtn" type="button" class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100">导出当前筛选</button>
               <button id="closeJobsBtn" type="button" class="px-2 py-2 text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回匹配</button>
             </div>
           </div>
@@ -1218,8 +1218,7 @@
 
       function renderPendingFilters() { pendingFilterConfigs.forEach(renderPendingFilter); }
 
-      function renderPendingJobs() {
-        renderPendingFilters();
+      function filteredPendingJobs() {
         const directions = [...pendingMultiFilters.direction]; const foreignTags = [...pendingMultiFilters.foreignTag]; const locations = [...pendingMultiFilters.location];
         const minimumScore = jobScoreFilter.value === "" ? null : Number(jobScoreFilter.value);
         const filtered = jobs.filter((job) => {
@@ -1239,6 +1238,12 @@
           }
           return new Date(b.firstSeenDate || 0) - new Date(a.firstSeenDate || 0);
         });
+        return filtered;
+      }
+
+      function renderPendingJobs() {
+        renderPendingFilters();
+        const filtered = filteredPendingJobs();
         const pageCount = Math.max(1, Math.ceil(filtered.length / 20)); pendingJobsPage = Math.min(pendingJobsPage, pageCount); const pageJobs = filtered.slice((pendingJobsPage - 1) * 20, pendingJobsPage * 20);
         pendingJobsList.replaceChildren(); pendingJobsPagination.replaceChildren();
         if (!filtered.length) {
@@ -1255,7 +1260,7 @@
           const record = recordForJob(job.jobKey);
           const badges = document.createElement("div"); badges.className = "mt-2 flex flex-wrap gap-1";
           if (record?.favorited) badges.append(createTextElement("span", "rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700", "已收藏"));
-          if (record?.analyzedAt) badges.append(createTextElement("span", "rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700", "已分析"));
+          if (record?.analysisHistory?.length) badges.append(createTextElement("span", "rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700", "已分析"));
           if (record && record.stage !== "待投") badges.append(createTextElement("span", "rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700", "追踪中"));
           titleCell.append(badges);
           const appliedBtn = document.createElement("button"); appliedBtn.type = "button"; appliedBtn.className = "mr-2 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70"; appliedBtn.textContent = "标已投";
@@ -1354,9 +1359,9 @@
 
       function renderHistoryJobs() {
         historyJobsList.replaceChildren();
-        const records = jobRecords.filter((record) => record.analyzedAt).sort((left, right) => historyJobSort.value === "score" ? (right.matchScore ?? -1) - (left.matchScore ?? -1) : new Date(right.analyzedAt) - new Date(left.analyzedAt));
+        const records = jobRecords.filter((record) => Array.isArray(record.analysisHistory) && record.analysisHistory.length).sort((left, right) => historyJobSort.value === "score" ? (right.matchScore ?? -1) - (left.matchScore ?? -1) : new Date(right.analyzedAt || right.analysisHistory.at(-1)?.at || 0) - new Date(left.analyzedAt || left.analysisHistory.at(-1)?.at || 0));
         if (!records.length) { historyJobsList.append(createTextElement("p", "py-5 text-sm text-slate-500", "还没有匹配分析记录。")); return; }
-        records.forEach((record) => { const item = document.createElement("article"); item.className = "rounded-xl border border-slate-200 p-4"; const name = document.createElement("input"); name.value = record.name || record.title || "未命名岗位"; name.className = "w-full rounded-md border border-transparent px-1 py-1 font-semibold text-slate-900 focus:border-indigo-300 focus:outline-none"; name.addEventListener("blur", async () => { const value = name.value.trim(); if (value && value !== record.name) { try { await patchRecord(record.jobKey, { name: value }); renderHistoryJobs(); } catch (error) { setJobsStatus(error.message || "保存名称失败。", true); } } }); item.append(name, createTextElement("p", "mt-2 text-sm text-slate-500", `匹配分：${record.matchScore ?? "—"} · 分析于 ${formatFavoriteTime(record.analyzedAt)}`), recordActionRow(record)); historyJobsList.append(item); });
+        records.forEach((record) => { const item = document.createElement("article"); item.className = "rounded-xl border border-slate-200 p-4"; const name = document.createElement("input"); name.value = record.name || record.title || "未命名岗位"; name.className = "w-full rounded-md border border-transparent px-1 py-1 font-semibold text-slate-900 focus:border-indigo-300 focus:outline-none"; name.addEventListener("blur", async () => { const value = name.value.trim(); if (value && value !== record.name) { try { await patchRecord(record.jobKey, { name: value }); renderHistoryJobs(); } catch (error) { setJobsStatus(error.message || "保存名称失败。", true); } } }); const latestAt = record.analyzedAt || record.analysisHistory.at(-1)?.at; item.append(name, createTextElement("p", "mt-2 text-sm text-slate-500", `匹配分：${record.matchScore ?? "—"} · 分析于 ${formatFavoriteTime(latestAt)}`), recordActionRow(record)); historyJobsList.append(item); });
       }
 
       function renderRecordFavorites() {
@@ -1862,10 +1867,12 @@
       exportJobsBtn.addEventListener("click", async () => {
         exportJobsBtn.disabled = true; exportJobsBtn.textContent = "导出中…"; setJobsStatus("正在生成导出文件…");
         try {
-          const response = await fetch("/api/export");
+          const params = new URLSearchParams({ jobKeys: JSON.stringify(filteredPendingJobs().map((job) => job.jobKey)) });
+          if (jobSheetFilter.value) params.set("sheet", jobSheetFilter.value);
+          const response = await fetch(`/api/export?${params}`);
           if (!response.ok) { const result = await response.json().catch(() => ({})); throw new Error(result.error || "导出岗位与状态失败。"); }
-          const url = URL.createObjectURL(await response.blob()); const link = document.createElement("a"); link.href = url; link.download = "jobs-and-status.csv"; document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url); setJobsStatus("导出已开始下载。");
-        } catch (error) { setJobsStatus(error.message || "导出岗位与状态失败，请稍后重试。", true); } finally { exportJobsBtn.disabled = false; exportJobsBtn.textContent = "导出岗位与状态"; }
+          const url = URL.createObjectURL(await response.blob()); const link = document.createElement("a"); link.href = url; link.download = `岗位列_${new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date()).replaceAll("-", "")}.xlsx`; document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url); setJobsStatus("导出已开始下载。");
+        } catch (error) { setJobsStatus(error.message || "导出岗位与状态失败，请稍后重试。", true); } finally { exportJobsBtn.disabled = false; exportJobsBtn.textContent = "导出当前筛选"; }
       });
       backToFavoritesBtn.addEventListener("click", showFavoritesList);
       saveProfileBtn.addEventListener("click", saveProfile);

@@ -5,7 +5,7 @@ import { RECORD_FIELDS, deleteJobRecord, upsertJobRecord } from '../records.js';
 const router = Router();
 
 function filterBoard(records, board) {
-  if (board === '匹配历史') return records.filter((record) => record.analyzedAt);
+  if (board === '匹配历史') return records.filter((record) => Array.isArray(record.analysisHistory) && record.analysisHistory.length > 0);
   if (board === '收藏') return records.filter((record) => record.favorited);
   if (board === '进行中') return records.filter((record) => record.stage !== '待投');
   return records;
