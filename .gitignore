@@ -5,4 +5,6 @@ server/data/favorites.json
 server/data/chats.json
 server/data/profile.json
 server/data/resumes.json
+server/data/drafts.json
+server/data/status.json
 node_modules/

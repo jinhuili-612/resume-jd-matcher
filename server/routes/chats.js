@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
+import { listChats, saveChats } from '../data/repo.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDirectory = path.join(__dirname, '..', 'data');
-const chatsFile = path.join(dataDirectory, 'chats.json');
 const router = Router();
 const allowedRoles = new Set(['user', 'assistant']);
 
@@ -30,31 +25,13 @@ function isStoredChat(chat) {
     && hasValidMessages(chat.messages);
 }
 
-async function readChats() {
-  await mkdir(dataDirectory, { recursive: true });
-  try {
-    const content = await readFile(chatsFile, 'utf8');
-    const chats = JSON.parse(content);
-    return Array.isArray(chats) ? chats.filter(isStoredChat) : [];
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    await writeFile(chatsFile, '[]\n');
-    return [];
-  }
-}
-
-async function writeChats(chats) {
-  await mkdir(dataDirectory, { recursive: true });
-  await writeFile(chatsFile, `${JSON.stringify(chats, null, 2)}\n`);
-}
-
 function sortByUpdatedAt(chats) {
   return [...chats].sort((first, second) => new Date(second.updatedAt) - new Date(first.updatedAt));
 }
 
 router.get('/chats', async (_req, res) => {
   try {
-    return res.json(sortByUpdatedAt(await readChats()));
+    return res.json(sortByUpdatedAt((await listChats()).filter(isStoredChat)));
   } catch {
     return res.status(500).json({ error: '读取历史对话失败，请稍后重试。' });
   }
@@ -67,7 +44,7 @@ router.post('/chats', async (req, res) => {
   }
 
   try {
-    const chats = await readChats();
+    const chats = (await listChats()).filter(isStoredChat);
     const existingIndex = typeof chat.id === 'string' ? chats.findIndex((item) => item.id === chat.id) : -1;
     const now = new Date().toISOString();
     const savedChat = {
@@ -83,7 +60,7 @@ router.post('/chats', async (req, res) => {
     } else {
       chats.push(savedChat);
     }
-    await writeChats(chats);
+    await saveChats(chats);
     return res.status(existingIndex >= 0 ? 200 : 201).json(savedChat);
   } catch {
     return res.status(500).json({ error: '保存历史对话失败，请稍后重试。' });
@@ -92,12 +69,12 @@ router.post('/chats', async (req, res) => {
 
 router.delete('/chats/:id', async (req, res) => {
   try {
-    const chats = await readChats();
+    const chats = (await listChats()).filter(isStoredChat);
     const remainingChats = chats.filter((chat) => chat.id !== req.params.id);
     if (remainingChats.length === chats.length) {
       return res.status(404).json({ error: '未找到该历史对话。' });
     }
-    await writeChats(remainingChats);
+    await saveChats(remainingChats);
     return res.json({ ok: true });
   } catch {
     return res.status(500).json({ error: '删除历史对话失败，请稍后重试。' });

@@ -1,35 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
+import { listFavorites, saveFavorites } from '../data/repo.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDirectory = path.join(__dirname, '..', 'data');
-const favoritesFile = path.join(dataDirectory, 'favorites.json');
 const router = Router();
-
-async function readFavorites() {
-  await mkdir(dataDirectory, { recursive: true });
-
-  try {
-    const content = await readFile(favoritesFile, 'utf8');
-    const favorites = JSON.parse(content);
-    return Array.isArray(favorites) ? favorites : [];
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      throw error;
-    }
-
-    await writeFile(favoritesFile, '[]\n');
-    return [];
-  }
-}
-
-async function writeFavorites(favorites) {
-  await mkdir(dataDirectory, { recursive: true });
-  await writeFile(favoritesFile, `${JSON.stringify(favorites, null, 2)}\n`);
-}
 
 function sortByCreatedAt(favorites) {
   return [...favorites].sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt));
@@ -37,7 +10,7 @@ function sortByCreatedAt(favorites) {
 
 router.get('/favorites', async (_req, res) => {
   try {
-    return res.json(sortByCreatedAt(await readFavorites()));
+    return res.json(sortByCreatedAt(await listFavorites()));
   } catch {
     return res.status(500).json({ error: '读取收藏夹失败，请稍后重试。' });
   }
@@ -62,7 +35,7 @@ router.post('/favorites', async (req, res) => {
   }
 
   try {
-    const favorites = await readFavorites();
+    const favorites = await listFavorites();
     const requestedId = typeof favorite.id === 'string' && favorite.id.trim() ? favorite.id : '';
     const requestedCreatedAt = typeof favorite.createdAt === 'string' ? Date.parse(favorite.createdAt) : Number.NaN;
     const savedFavorite = {
@@ -76,7 +49,7 @@ router.post('/favorites', async (req, res) => {
       analysis,
     };
     favorites.push(savedFavorite);
-    await writeFavorites(favorites);
+    await saveFavorites(favorites);
     return res.status(201).json(savedFavorite);
   } catch {
     return res.status(500).json({ error: '保存收藏失败，请稍后重试。' });
@@ -90,11 +63,11 @@ router.patch('/favorites/:id', async (req, res) => {
   }
 
   try {
-    const favorites = await readFavorites();
+    const favorites = await listFavorites();
     const favorite = favorites.find((item) => item.id === req.params.id);
     if (!favorite) return res.status(404).json({ error: '未找到该收藏项。' });
     favorite.jobTitle = jobTitle.trim();
-    await writeFavorites(favorites);
+    await saveFavorites(favorites);
     return res.json(favorite);
   } catch {
     return res.status(500).json({ error: '更新岗位标题失败，请稍后重试。' });
@@ -103,14 +76,14 @@ router.patch('/favorites/:id', async (req, res) => {
 
 router.delete('/favorites/:id', async (req, res) => {
   try {
-    const favorites = await readFavorites();
+    const favorites = await listFavorites();
     const remainingFavorites = favorites.filter((favorite) => favorite.id !== req.params.id);
 
     if (remainingFavorites.length === favorites.length) {
       return res.status(404).json({ error: '未找到该收藏项。' });
     }
 
-    await writeFavorites(remainingFavorites);
+    await saveFavorites(remainingFavorites);
     return res.json({ ok: true });
   } catch {
     return res.status(500).json({ error: '删除收藏失败，请稍后重试。' });
