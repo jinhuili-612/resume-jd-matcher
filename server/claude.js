@@ -82,7 +82,7 @@ function parseAnalysis(responseText) {
   return analysis;
 }
 
-export async function analyzeWithClaude(jdText, resumeText) {
+export async function requestClaudeJson(prompt, parseResponse) {
   const apiKey = process.env.CLAUDE_API_KEY;
 
   if (!apiKey) {
@@ -91,7 +91,6 @@ export async function analyzeWithClaude(jdText, resumeText) {
     throw error;
   }
 
-  const prompt = createPrompt(jdText, resumeText);
   let lastError;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -125,14 +124,18 @@ export async function analyzeWithClaude(jdText, resumeText) {
         throw new Error('invalid-claude-response');
       }
 
-      return parseAnalysis(responseText);
+      return parseResponse(responseText);
     } catch (error) {
       lastError = error;
     }
   }
 
-  lastError.statusCode = 502;
+  lastError.statusCode = lastError.statusCode || 502;
   throw lastError;
+}
+
+export async function analyzeWithClaude(jdText, resumeText) {
+  return requestClaudeJson(createPrompt(jdText, resumeText), parseAnalysis);
 }
 
 export async function chatWithClaude(messages) {

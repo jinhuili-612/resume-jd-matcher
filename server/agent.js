@@ -1,3 +1,5 @@
+import { requestClaudeJson } from './claude.js';
+
 function createTailorPrompt(jdText, resumeText) {
   return `你是一名严谨的求职材料编辑。请根据岗位描述和候选人的原始简历，生成定制简历与求职信。
 
@@ -53,45 +55,6 @@ function parseTailorResult(responseText) {
   };
 }
 
-export async function tailorWithClaude(jdText, resumeText) {
-  const apiKey = process.env.CLAUDE_API_KEY;
-  if (!apiKey) {
-    const error = new Error('missing-api-key');
-    error.statusCode = 500;
-    throw error;
-  }
-
-  const prompt = createTailorPrompt(jdText, resumeText);
-  let lastError;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 4096,
-          temperature: 0,
-          messages: [
-            { role: 'user', content: prompt },
-            { role: 'assistant', content: '{' },
-          ],
-        }),
-      });
-      if (!response.ok) throw new Error('claude-request-failed');
-      const responseData = await response.json();
-      const responseText = responseData.content?.[0]?.text;
-      if (!responseText) throw new Error('invalid-claude-response');
-      return parseTailorResult(responseText);
-    } catch (error) {
-      lastError = error;
-    }
-  }
-
-  lastError.statusCode = lastError.statusCode || 502;
-  throw lastError;
+export async function tailor({ jdText, resumeText }) {
+  return requestClaudeJson(createTailorPrompt(jdText, resumeText), parseTailorResult);
 }

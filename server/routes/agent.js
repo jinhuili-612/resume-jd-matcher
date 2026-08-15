@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { tailorWithClaude } from '../agent.js';
+import { tailor } from '../agent.js';
 
 const router = Router();
 
@@ -13,13 +13,11 @@ router.post('/agent/tailor', async (req, res) => {
   }
 
   try {
-    const result = await tailorWithClaude(jdText.trim(), resumeText.trim());
+    const result = await tailor({ jdText: jdText.trim(), resumeText: resumeText.trim() });
     return res.json(result);
   } catch (error) {
-    if (error.message === 'missing-api-key') {
-      return res.status(500).json({ error: '服务器未配置 Claude API Key。' });
-    }
-    return res.status(error.statusCode || 502).json({ error: '定制材料服务暂时不可用，请稍后重试。' });
+    console.error('tailor failed:', error);
+    return res.status(500).json({ error: '生成定制材料失败，请稍后重试。' });
   }
 });
 
