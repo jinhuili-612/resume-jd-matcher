@@ -1,0 +1,88 @@
+import { randomUUID } from 'node:crypto';
+import { LOCAL_USER_ID, listJobRecords, listStatuses, saveJobRecords } from './data/repo.js';
+
+export const RECORD_STAGES = new Set(['待投', '已投', '笔试OA', '一面', '二面', '终面', 'Offer', '已拒', '已结束']);
+export const RECORD_FIELDS = new Set(['name', 'title', 'company', 'location', 'jobUrl', 'isSearchPage', 'jdText', 'matchScore', 'matchDetail', 'analyzedAt', 'favorited', 'favoritedAt', 'stage', 'draftId', 'note']);
+
+function text(value, fallback = '') { return typeof value === 'string' ? value.trim() : fallback; }
+function optionalText(value) { return value === null ? null : text(value); }
+function defaultName({ company, title }, now) {
+  if (company && title) return `${company} - ${title}`;
+  if (title) return title;
+  return `未命名岗位 · ${new Date(now).toLocaleString('zh-CN')}`;
+}
+
+function newRecord(jobKey, updates, userId, now) {
+  const title = text(updates.title);
+  const company = text(updates.company);
+  return {
+    userId, jobKey, name: text(updates.name) || defaultName({ company, title }, now), title, company,
+    location: text(updates.location), jobUrl: optionalText(updates.jobUrl), isSearchPage: Boolean(updates.isSearchPage),
+    jdText: text(updates.jdText), matchScore: null, matchDetail: {}, analyzedAt: null,
+    favorited: false, favoritedAt: null, stage: '待投', history: [], draftId: null, note: '', createdAt: now, updatedAt: now,
+  };
+}
+
+function applyUpdates(record, updates, now) {
+  for (const field of RECORD_FIELDS) {
+    if (updates[field] === undefined) continue;
+    if (field === 'stage') {
+      if (!RECORD_STAGES.has(updates.stage)) throw new Error('invalid-stage');
+      if (record.stage !== updates.stage || record.history.length === 0) record.history.push({ stage: updates.stage, at: now, note: text(updates.note) });
+      record.stage = updates.stage;
+    } else if (field === 'favorited') {
+      if (typeof updates.favorited !== 'boolean') throw new Error('invalid-favorited');
+      record.favorited = updates.favorited;
+      record.favoritedAt = updates.favorited ? (text(updates.favoritedAt) || now) : null;
+    } else if (field === 'matchScore') {
+      if (updates.matchScore !== null && (!Number.isFinite(updates.matchScore) || updates.matchScore < 0 || updates.matchScore > 100)) throw new Error('invalid-match-score');
+      record.matchScore = updates.matchScore === null ? null : Math.round(updates.matchScore);
+    } else if (field === 'matchDetail') {
+      if (!updates.matchDetail || typeof updates.matchDetail !== 'object' || Array.isArray(updates.matchDetail)) throw new Error('invalid-match-detail');
+      record.matchDetail = updates.matchDetail;
+    } else if (field === 'isSearchPage') {
+      if (typeof updates.isSearchPage !== 'boolean') throw new Error('invalid-search-page');
+      record.isSearchPage = updates.isSearchPage;
+    } else if (field === 'jobUrl' || field === 'favoritedAt' || field === 'draftId') {
+      record[field] = optionalText(updates[field]);
+    } else {
+      if (typeof updates[field] !== 'string') throw new Error(`invalid-${field}`);
+      record[field] = text(updates[field]);
+    }
+  }
+  record.updatedAt = now;
+  return record;
+}
+
+export async function upsertJobRecord(jobKey, updates = {}, userId = LOCAL_USER_ID) {
+  if (typeof jobKey !== 'string' || !jobKey.trim()) throw new Error('invalid-job-key');
+  const records = await listJobRecords(userId); const now = new Date().toISOString();
+  let record = records.find((item) => item.jobKey === jobKey);
+  if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
+  applyUpdates(record, updates, now);
+  await saveJobRecords(records, userId);
+  return record;
+}
+
+export async function deleteJobRecord(jobKey, userId = LOCAL_USER_ID) {
+  const records = await listJobRecords(userId);
+  await saveJobRecords(records.filter((record) => record.jobKey !== jobKey), userId);
+}
+
+export async function migrateLegacyStatuses(userId = LOCAL_USER_ID) {
+  const [records, statuses] = await Promise.all([listJobRecords(userId), listStatuses(userId)]);
+  const byKey = new Set(records.map((record) => record.jobKey));
+  const now = new Date().toISOString(); let changed = false;
+  statuses.forEach((status) => {
+    if (!status?.jobKey || byKey.has(status.jobKey)) return;
+    const stage = RECORD_STAGES.has(status.stage) ? status.stage : '待投';
+    const updatedAt = text(status.updatedAt) || now;
+    records.push({
+      ...newRecord(status.jobKey, {}, userId, updatedAt), stage,
+      history: Array.isArray(status.history) ? status.history.filter((item) => item && RECORD_STAGES.has(item.stage) && typeof item.at === 'string').map((item) => ({ stage: item.stage, at: item.at, note: text(item.note) })) : [],
+      draftId: optionalText(status.draftId), note: text(status.note), createdAt: updatedAt, updatedAt,
+    });
+    changed = true;
+  });
+  if (changed) await saveJobRecords(records, userId);
+}

@@ -13,6 +13,7 @@ const files = {
   favorites: path.join(dataDirectory, 'favorites.json'),
   profile: path.join(dataDirectory, 'profile.json'),
   resumes: path.join(dataDirectory, 'resumes.json'),
+  jobrecords: path.join(dataDirectory, 'jobrecords.json'),
   status: path.join(dataDirectory, 'status.json'),
 };
 const legacyProfileFile = path.join(dataDirectory, 'profile.json');
@@ -104,6 +105,15 @@ export async function listStatuses(userId = LOCAL_USER_ID) {
 export async function saveStatuses(statuses, userId = LOCAL_USER_ID) {
   const allStatuses = await readCollection('status');
   await writeCollection('status', [...allStatuses.filter((status) => status?.userId !== userId), ...statuses]);
+}
+
+export async function listJobRecords(userId = LOCAL_USER_ID) {
+  return (await readCollection('jobrecords')).filter((record) => record?.userId === userId);
+}
+
+export async function saveJobRecords(records, userId = LOCAL_USER_ID) {
+  const allRecords = await readCollection('jobrecords');
+  await writeCollection('jobrecords', [...allRecords.filter((record) => record?.userId !== userId), ...records]);
 }
 
 export async function listChats(userId = LOCAL_USER_ID) {

@@ -327,11 +327,11 @@
     </aside>
 
     <script>
-      async function analyze(jdText, resumeText) {
+      async function analyze(jdText, resumeText, job = {}) {
         const response = await fetch("/api/analyze", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ jdText, resumeText }),
+          body: JSON.stringify({ jdText, resumeText, ...job }),
         });
 
         const responseData = await response.json();
@@ -2051,7 +2051,7 @@
         startAnalysisProgress();
 
         try {
-          const analysis = await analyze(jdText, resumeText);
+          const analysis = await analyze(jdText, resumeText, { title: currentJob.title, jobUrl: currentJob.url });
           await completeAnalysisProgress();
           renderResult(analysis);
           result.scrollIntoView({ behavior: "smooth", block: "start" });

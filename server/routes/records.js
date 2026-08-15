@@ -1,0 +1,36 @@
+import { Router } from 'express';
+import { LOCAL_USER_ID, listJobRecords } from '../data/repo.js';
+import { RECORD_FIELDS, deleteJobRecord, upsertJobRecord } from '../records.js';
+
+const router = Router();
+
+function filterBoard(records, board) {
+  if (board === '匹配历史') return records.filter((record) => record.analyzedAt);
+  if (board === '收藏') return records.filter((record) => record.favorited);
+  if (board === '进行中') return records.filter((record) => record.stage !== '待投');
+  return records;
+}
+
+router.get('/records', async (req, res) => {
+  try { return res.json(filterBoard(await listJobRecords(LOCAL_USER_ID), req.query.board)); }
+  catch { return res.status(500).json({ error: '读取岗位记录失败，请稍后重试。' }); }
+});
+
+router.post('/records/:jobKey', async (req, res) => {
+  try { return res.status(201).json(await upsertJobRecord(req.params.jobKey, req.body ?? {}, LOCAL_USER_ID)); }
+  catch (error) { return res.status(400).json({ error: error.message === 'invalid-stage' ? '请提供有效的岗位阶段。' : '请提供有效的岗位记录。' }); }
+});
+
+router.patch('/records/:jobKey', async (req, res) => {
+  const updates = req.body ?? {};
+  if (!updates || typeof updates !== 'object' || !Object.keys(updates).some((field) => RECORD_FIELDS.has(field))) return res.status(400).json({ error: '请提供有效的岗位记录更新内容。' });
+  try { return res.json(await upsertJobRecord(req.params.jobKey, updates, LOCAL_USER_ID)); }
+  catch (error) { return res.status(400).json({ error: error.message === 'invalid-stage' ? '请提供有效的岗位阶段。' : '更新岗位记录失败，请检查输入。' }); }
+});
+
+router.delete('/records/:jobKey', async (req, res) => {
+  try { await deleteJobRecord(req.params.jobKey, LOCAL_USER_ID); return res.json({ ok: true }); }
+  catch { return res.status(500).json({ error: '删除岗位记录失败，请稍后重试。' }); }
+});
+
+export default router;

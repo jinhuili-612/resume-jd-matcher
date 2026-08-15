@@ -11,9 +11,10 @@ import resumesRouter, { initializeResumes } from './routes/resumes.js';
 import agentRouter from './routes/agent.js';
 import jobsRouter from './routes/jobs.js';
 import draftsRouter from './routes/drafts.js';
-import statusRouter from './routes/status.js';
 import exportRouter from './routes/export.js';
 import agentResolveRouter from './routes/agentResolve.js';
+import recordsRouter from './routes/records.js';
+import { migrateLegacyStatuses } from './records.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,13 +33,14 @@ app.use('/api', resumesRouter);
 app.use('/api', agentRouter);
 app.use('/api', jobsRouter);
 app.use('/api', draftsRouter);
-app.use('/api', statusRouter);
+app.use('/api', recordsRouter);
 app.use('/api', exportRouter);
 app.use('/api', agentResolveRouter);
 app.use(express.static(publicDirectory));
 
 try {
   await initializeResumes();
+  await migrateLegacyStatuses();
 } catch {
   // 简历数据初始化失败时仍允许服务启动，接口会返回友好错误。
 }

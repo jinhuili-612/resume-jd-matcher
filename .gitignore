@@ -7,4 +7,5 @@ server/data/profile.json
 server/data/resumes.json
 server/data/drafts.json
 server/data/status.json
+server/data/jobrecords.json
 node_modules/

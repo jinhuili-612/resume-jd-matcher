@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { listFavorites, saveFavorites } from '../data/repo.js';
 import { createJobKey } from '../jobsource/index.js';
+import { upsertJobRecord } from '../records.js';
 
 const router = Router();
 
@@ -63,6 +64,10 @@ router.post('/favorites', async (req, res) => {
     };
     favorites.push(savedFavorite);
     await saveFavorites(favorites);
+    await upsertJobRecord(savedFavorite.jobKey, {
+      title: savedFavorite.jobTitle, company, jobUrl: savedFavorite.jobUrl || null, jdText: savedFavorite.jdText,
+      matchScore: savedFavorite.matchScore, matchDetail: savedFavorite.analysis, favorited: true,
+    });
     return res.status(201).json(savedFavorite);
   } catch {
     return res.status(500).json({ error: '保存收藏失败，请稍后重试。' });
