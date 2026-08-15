@@ -1,5 +1,5 @@
 import { LOCAL_USER_ID, listFavorites, listJobRecords, listStatuses, saveJobRecords } from './data/repo.js';
-import { createJobKey } from './jobsource/index.js';
+import { createJobKey, normalizeJobTitle } from './jobsource/index.js';
 
 export const RECORD_STAGES = new Set(['待投', '已投', '笔试OA', '一面', '二面', '终面', 'Offer', '已拒', '已结束']);
 export const RECORD_FIELDS = new Set(['name', 'title', 'company', 'location', 'jobUrl', 'isSearchPage', 'jdText', 'matchScore', 'matchDetail', 'analyzedAt', 'favorited', 'favoritedAt', 'stage', 'draftId', 'note']);
@@ -27,6 +27,38 @@ function ensureRecordCollections(record) {
   if (!Array.isArray(record.history)) record.history = [];
   if (!Array.isArray(record.analysisHistory)) record.analysisHistory = [];
   return record;
+}
+
+function legacyAnalysisEntry(record, fallbackAt) {
+  if (!Number.isFinite(record?.matchScore)) return null;
+  const output = record.matchDetail && typeof record.matchDetail === 'object' && !Array.isArray(record.matchDetail) ? record.matchDetail : {};
+  return {
+    at: text(record.analyzedAt) || text(record.updatedAt) || text(record.createdAt) || fallbackAt,
+    resumeId: null,
+    resumeName: '历史匹配（简历未知）',
+    matchScore: Math.round(record.matchScore),
+    matchDetail: Array.isArray(output.modules) ? output.modules : {},
+    summary: text(output.summary),
+    output,
+  };
+}
+
+function backfillAnalysisHistory(record, fallbackAt) {
+  ensureRecordCollections(record);
+  if (record.analysisHistory.length) return false;
+  const entry = legacyAnalysisEntry(record, fallbackAt);
+  if (!entry) return false;
+  record.analysisHistory.push(entry);
+  return true;
+}
+
+function refreshLatestAnalysis(record) {
+  if (!record.analysisHistory.length) return;
+  record.analysisHistory.sort((left, right) => new Date(left.at || 0) - new Date(right.at || 0));
+  const latest = record.analysisHistory[record.analysisHistory.length - 1];
+  record.matchScore = latest.matchScore;
+  record.analyzedAt = latest.at;
+  record.matchDetail = latest.output;
 }
 
 function applyUpdates(record, updates, now) {
@@ -66,6 +98,7 @@ export async function upsertJobRecord(jobKey, updates = {}, userId = LOCAL_USER_
   let record = records.find((item) => item.jobKey === jobKey);
   if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
   ensureRecordCollections(record);
+  backfillAnalysisHistory(record, now);
   applyUpdates(record, updates, now);
   await saveJobRecords(records, userId);
   return record;
@@ -81,6 +114,7 @@ export async function appendJobAnalysis(jobKey, updates, analysis, { resumeId = 
   let record = records.find((item) => item.jobKey === jobKey);
   if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
   ensureRecordCollections(record);
+  backfillAnalysisHistory(record, now);
   record.analysisHistory.push({
     at: now,
     resumeId: typeof resumeId === 'string' && resumeId.trim() ? resumeId.trim() : null,
@@ -93,6 +127,28 @@ export async function appendJobAnalysis(jobKey, updates, analysis, { resumeId = 
   applyUpdates(record, { ...updates, matchScore, matchDetail: analysis, analyzedAt: now }, now);
   await saveJobRecords(records, userId);
   return record;
+}
+
+export async function migrateAnalysisHistoryAndDuplicateRecords(userId = LOCAL_USER_ID) {
+  const records = await listJobRecords(userId); const now = new Date().toISOString(); let changed = false;
+  records.forEach((record) => { if (backfillAnalysisHistory(record, now)) changed = true; });
+  const survivors = [];
+  for (const record of [...records].sort((left, right) => Number(Boolean(text(right.company))) - Number(Boolean(text(left.company))))) {
+    const title = normalizeJobTitle(record.title);
+    const duplicate = !text(record.company) && title && survivors.find((candidate) => text(candidate.company) && normalizeJobTitle(candidate.title) === title);
+    if (!duplicate) { survivors.push(record); continue; }
+    ensureRecordCollections(duplicate); ensureRecordCollections(record);
+    duplicate.analysisHistory.push(...record.analysisHistory);
+    duplicate.history.push(...record.history);
+    duplicate.favorited ||= record.favorited;
+    duplicate.favoritedAt ||= record.favoritedAt;
+    if (duplicate.stage === '待投' && record.stage && record.stage !== '待投') duplicate.stage = record.stage;
+    for (const field of ['name', 'location', 'jobUrl', 'jdText', 'draftId', 'note']) if (!duplicate[field] && record[field]) duplicate[field] = record[field];
+    refreshLatestAnalysis(duplicate);
+    duplicate.updatedAt = now;
+    changed = true;
+  }
+  if (changed) await saveJobRecords(survivors, userId);
 }
 
 export async function deleteJobRecord(jobKey, userId = LOCAL_USER_ID) {
