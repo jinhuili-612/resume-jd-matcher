@@ -1196,7 +1196,7 @@
       }
 
       function jobScore(job) {
-        const score = Number(job?.matchScore ?? job?.rawExtra?.matchScore);
+        const score = Number(recordForJob(job?.jobKey)?.matchScore);
         return Number.isFinite(score) ? score : null;
       }
 
@@ -1370,25 +1370,9 @@
 
       function renderHistoryJobs() {
         historyJobsList.replaceChildren();
-        const records = jobRecords.filter((record) => Array.isArray(record.analysisHistory) && record.analysisHistory.length).sort((left, right) => { const leftLatest = left.analysisHistory.at(-1) || {}; const rightLatest = right.analysisHistory.at(-1) || {}; return historyJobSort.value === "score" ? (rightLatest.matchScore ?? -1) - (leftLatest.matchScore ?? -1) : new Date(rightLatest.at || 0) - new Date(leftLatest.at || 0); });
-        if (!records.length) { historyJobsList.append(createTextElement("p", "py-5 text-sm text-slate-500", "还没有匹配分析记录。")); return; }
-        records.forEach((record) => { const latest = record.analysisHistory.at(-1) || {}; const item = document.createElement("article"); item.className = "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"; const open = createTextElement("button", "min-w-0 flex-1 text-left", ""); open.type = "button"; open.append(createTextElement("p", "truncate font-semibold text-indigo-700 hover:underline", record.name || record.title || "未命名岗位"), createTextElement("p", "mt-1 text-sm text-slate-500", `最近匹配：${formatFavoriteTime(latest.at)} · ${latest.matchScore ?? "—"} 分 · 共 ${record.analysisHistory.length} 次`)); open.addEventListener("click", () => openJobDetail(record)); const remove = createTextElement("button", "rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50", "清空历史"); remove.type = "button"; remove.addEventListener("click", () => clearJobHistory(record, remove)); item.append(open, remove); historyJobsList.append(item); });
-      }
-
-      async function clearJobHistory(record, button) {
-        if (!window.confirm(`确定清空「${record.name || record.title || "该岗位"}」的全部匹配历史吗？`)) return;
-        button.disabled = true;
-        try {
-          let latest = record;
-          for (const history of [...record.analysisHistory]) {
-            if (!history.id) throw new Error("该历史记录缺少标识，请刷新后重试。");
-            const response = await fetch(`/api/records/${encodeURIComponent(record.jobKey)}/history/${encodeURIComponent(history.id)}`, { method: "DELETE" }); const result = await response.json().catch(() => ({}));
-            if (!response.ok || !result.record) throw new Error(result.error || "清空匹配历史失败。");
-            latest = result.record;
-          }
-          const index = jobRecords.findIndex((item) => item.jobKey === record.jobKey); if (index >= 0) jobRecords.splice(index, 1, latest);
-          renderPendingJobs(); renderHistoryJobs(); renderRecordFavorites(); setJobsStatus("该岗位的匹配历史已清空。");
-        } catch (error) { setJobsStatus(error.message || "清空匹配历史失败。", true); button.disabled = false; }
+        const entries = jobRecords.flatMap((record) => (Array.isArray(record.analysisHistory) ? record.analysisHistory.map((history) => ({ record, history })) : [])).sort((left, right) => historyJobSort.value === "score" ? (right.history.matchScore ?? -1) - (left.history.matchScore ?? -1) : new Date(right.history.at || 0) - new Date(left.history.at || 0));
+        if (!entries.length) { historyJobsList.append(createTextElement("p", "py-5 text-sm text-slate-500", "还没有匹配分析记录。")); return; }
+        entries.forEach(({ record, history }) => { const item = document.createElement("article"); item.className = "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"; const open = createTextElement("button", "min-w-0 flex-1 text-left", ""); open.type = "button"; open.append(createTextElement("p", "truncate font-semibold text-indigo-700 hover:underline", record.name || record.title || "未命名岗位"), createTextElement("p", "mt-1 text-sm text-slate-500", `${formatFavoriteTime(history.at)} · ${history.matchScore ?? "—"} 分 · ${history.resumeName || "手动输入简历"}`)); open.addEventListener("click", () => openJobDetail(record)); const remove = createTextElement("button", "rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50", "删除"); remove.type = "button"; remove.addEventListener("click", () => deleteHistoryEntry(record.jobKey, history.id, remove)); item.append(open, remove); historyJobsList.append(item); });
       }
 
       async function deleteHistoryEntry(jobKey, historyId, button) {
