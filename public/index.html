@@ -219,15 +219,15 @@
             <button id="recordFavoritesTab" type="button" class="border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 hover:text-indigo-700">收藏</button>
             <button id="activeJobsTab" type="button" class="border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 hover:text-indigo-700">进行中</button>
           </div>
-          <p id="jobsStatus" class="mt-4 text-sm text-slate-500"></p>
+          <p id="jobsStatus" class="hidden" aria-live="polite"></p>
           <div id="pendingJobsView">
             <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <select id="jobSheetFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">默认 sheet</option></select>
               <input id="jobSearchFilter" type="search" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索公司或职位" />
               <input id="jobDateFilter" type="date" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" aria-label="按爬取日期筛选" />
-              <input id="jobDirectionSearch" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索方向（可多选）" /><select id="jobDirectionFilter" multiple class="min-h-20 rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
-              <input id="jobForeignSearch" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索外资标记（可多选）" /><select id="jobForeignFilter" multiple class="min-h-20 rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
-              <input id="jobLocationSearch" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索城市（可多选）" /><select id="jobLocationFilter" multiple class="min-h-20 rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
+              <div class="relative"><button id="jobDirectionFilterTrigger" type="button" class="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">方向 <span>▾</span></button><div id="jobDirectionFilterMenu" class="absolute z-30 mt-2 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"><input id="jobDirectionFilterSearch" type="search" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索方向" /><div class="mt-2 flex gap-3 text-xs"><button id="jobDirectionFilterAll" type="button" class="text-indigo-700 hover:underline">全选</button><button id="jobDirectionFilterClear" type="button" class="text-slate-600 hover:underline">清除</button></div><div id="jobDirectionFilterOptions" class="mt-2 max-h-52 space-y-1 overflow-y-auto"></div></div></div>
+              <div class="relative"><button id="jobForeignFilterTrigger" type="button" class="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">外资 <span>▾</span></button><div id="jobForeignFilterMenu" class="absolute z-30 mt-2 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"><input id="jobForeignFilterSearch" type="search" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索外资标记" /><div class="mt-2 flex gap-3 text-xs"><button id="jobForeignFilterAll" type="button" class="text-indigo-700 hover:underline">全选</button><button id="jobForeignFilterClear" type="button" class="text-slate-600 hover:underline">清除</button></div><div id="jobForeignFilterOptions" class="mt-2 max-h-52 space-y-1 overflow-y-auto"></div></div></div>
+              <div class="relative"><button id="jobLocationFilterTrigger" type="button" class="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">城市 <span>▾</span></button><div id="jobLocationFilterMenu" class="absolute z-30 mt-2 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"><input id="jobLocationFilterSearch" type="search" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索城市" /><div class="mt-2 flex gap-3 text-xs"><button id="jobLocationFilterAll" type="button" class="text-indigo-700 hover:underline">全选</button><button id="jobLocationFilterClear" type="button" class="text-slate-600 hover:underline">清除</button></div><div id="jobLocationFilterOptions" class="mt-2 max-h-52 space-y-1 overflow-y-auto"></div></div></div>
               <select id="jobScoreFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部匹配分</option><option value="80">80 分及以上</option><option value="60">60 分及以上</option><option value="0">有匹配分</option></select>
               <select id="jobSort" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="date-desc">按首次出现（最新）</option><option value="score-desc">按匹配分（高到低）</option><option value="score-asc">按匹配分（低到高）</option></select>
             </div>
@@ -332,6 +332,7 @@
       </form>
     </aside>
 
+    <div id="jobsToast" role="status" class="pointer-events-none fixed bottom-5 left-5 z-50 hidden translate-y-2 rounded-lg bg-slate-900 px-4 py-3 text-sm text-white opacity-0 shadow-lg transition duration-300"></div>
     <script>
       async function analyze(jdText, resumeText, job = {}) {
         const response = await fetch("/api/analyze", {
@@ -379,15 +380,28 @@
       const recordFavoritesView = document.getElementById("recordFavoritesView");
       const activeJobsView = document.getElementById("activeJobsView");
       const jobsStatus = document.getElementById("jobsStatus");
+      const jobsToast = document.getElementById("jobsToast");
       const pendingJobsList = document.getElementById("pendingJobsList");
       const pendingJobsPagination = document.getElementById("pendingJobsPagination");
       const activeJobsBoard = document.getElementById("activeJobsBoard");
-      const jobDirectionFilter = document.getElementById("jobDirectionFilter");
-      const jobDirectionSearch = document.getElementById("jobDirectionSearch");
-      const jobForeignFilter = document.getElementById("jobForeignFilter");
-      const jobForeignSearch = document.getElementById("jobForeignSearch");
-      const jobLocationFilter = document.getElementById("jobLocationFilter");
-      const jobLocationSearch = document.getElementById("jobLocationSearch");
+      const jobDirectionFilterTrigger = document.getElementById("jobDirectionFilterTrigger");
+      const jobDirectionFilterMenu = document.getElementById("jobDirectionFilterMenu");
+      const jobDirectionFilterSearch = document.getElementById("jobDirectionFilterSearch");
+      const jobDirectionFilterOptions = document.getElementById("jobDirectionFilterOptions");
+      const jobDirectionFilterAll = document.getElementById("jobDirectionFilterAll");
+      const jobDirectionFilterClear = document.getElementById("jobDirectionFilterClear");
+      const jobForeignFilterTrigger = document.getElementById("jobForeignFilterTrigger");
+      const jobForeignFilterMenu = document.getElementById("jobForeignFilterMenu");
+      const jobForeignFilterSearch = document.getElementById("jobForeignFilterSearch");
+      const jobForeignFilterOptions = document.getElementById("jobForeignFilterOptions");
+      const jobForeignFilterAll = document.getElementById("jobForeignFilterAll");
+      const jobForeignFilterClear = document.getElementById("jobForeignFilterClear");
+      const jobLocationFilterTrigger = document.getElementById("jobLocationFilterTrigger");
+      const jobLocationFilterMenu = document.getElementById("jobLocationFilterMenu");
+      const jobLocationFilterSearch = document.getElementById("jobLocationFilterSearch");
+      const jobLocationFilterOptions = document.getElementById("jobLocationFilterOptions");
+      const jobLocationFilterAll = document.getElementById("jobLocationFilterAll");
+      const jobLocationFilterClear = document.getElementById("jobLocationFilterClear");
       const jobScoreFilter = document.getElementById("jobScoreFilter");
       const jobSort = document.getElementById("jobSort");
       const jobSheetFilter = document.getElementById("jobSheetFilter");
@@ -487,6 +501,8 @@
       let jobs = [];
       let jobRecords = [];
       let pendingJobsPage = 1;
+      let jobsToastTimer;
+      const pendingMultiFilters = { direction: new Set(), foreignTag: new Set(), location: new Set() };
       let selectedTailorJob = null;
       let generatorJob = null;
       let generatorResumes = [];
@@ -1154,7 +1170,15 @@
 
       function setJobsStatus(message, isError = false) {
         jobsStatus.textContent = message;
-        jobsStatus.className = `mt-4 text-sm ${isError ? "text-red-600" : "text-slate-500"}`;
+        jobsStatus.className = "hidden";
+        clearTimeout(jobsToastTimer);
+        jobsToast.textContent = message;
+        jobsToast.className = `pointer-events-none fixed bottom-5 left-5 z-50 hidden translate-y-2 rounded-lg px-4 py-3 text-sm text-white opacity-0 shadow-lg transition duration-300 ${isError ? "bg-red-700" : "bg-slate-900"}`;
+        requestAnimationFrame(() => jobsToast.classList.remove("hidden", "translate-y-2", "opacity-0"));
+        jobsToastTimer = setTimeout(() => {
+          jobsToast.classList.add("translate-y-2", "opacity-0");
+          setTimeout(() => jobsToast.classList.add("hidden"), 300);
+        }, 3000);
       }
 
       function jobScore(job) {
@@ -1166,17 +1190,33 @@
         return jobRecords.find((record) => record.jobKey === jobKey);
       }
 
-      function setSelectOptions(select, values, search = "") {
-        const previous = [...select.selectedOptions].map((option) => option.value);
-        const query = search.trim().toLowerCase(); select.replaceChildren();
-        [...new Set(values.filter(Boolean))].filter((value) => previous.includes(value) || !query || value.toLowerCase().includes(query)).sort((a, b) => a.localeCompare(b, "zh-CN")).forEach((value) => select.add(new Option(value, value, false, previous.includes(value))));
+      const pendingFilterConfigs = [
+        { key: "direction", label: "方向", value: (job) => job.direction, trigger: jobDirectionFilterTrigger, menu: jobDirectionFilterMenu, search: jobDirectionFilterSearch, options: jobDirectionFilterOptions, all: jobDirectionFilterAll, clear: jobDirectionFilterClear },
+        { key: "foreignTag", label: "外资", value: (job) => job.foreignTag, trigger: jobForeignFilterTrigger, menu: jobForeignFilterMenu, search: jobForeignFilterSearch, options: jobForeignFilterOptions, all: jobForeignFilterAll, clear: jobForeignFilterClear },
+        { key: "location", label: "城市", value: (job) => job.location, trigger: jobLocationFilterTrigger, menu: jobLocationFilterMenu, search: jobLocationFilterSearch, options: jobLocationFilterOptions, all: jobLocationFilterAll, clear: jobLocationFilterClear },
+      ];
+
+      function renderPendingFilter(config) {
+        const selected = pendingMultiFilters[config.key];
+        const query = config.search.value.trim().toLowerCase();
+        const values = [...new Set(jobs.map(config.value).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"));
+        config.trigger.replaceChildren(document.createTextNode(selected.size ? `${config.label} · ${selected.size}` : config.label), createTextElement("span", "ml-2", "▾"));
+        config.options.replaceChildren();
+        const matched = values.filter((value) => value.toLowerCase().includes(query));
+        if (!matched.length) config.options.append(createTextElement("p", "py-2 text-sm text-slate-500", "没有匹配选项"));
+        matched.forEach((value) => {
+          const label = document.createElement("label"); label.className = "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50";
+          const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.checked = selected.has(value); checkbox.className = "h-4 w-4 rounded border-slate-300 text-indigo-600";
+          checkbox.addEventListener("change", () => { checkbox.checked ? selected.add(value) : selected.delete(value); pendingJobsPage = 1; renderPendingJobs(); });
+          label.append(checkbox, document.createTextNode(value)); config.options.append(label);
+        });
       }
 
+      function renderPendingFilters() { pendingFilterConfigs.forEach(renderPendingFilter); }
+
       function renderPendingJobs() {
-        setSelectOptions(jobDirectionFilter, jobs.map((job) => job.direction), jobDirectionSearch.value);
-        setSelectOptions(jobForeignFilter, jobs.map((job) => job.foreignTag), jobForeignSearch.value);
-        setSelectOptions(jobLocationFilter, jobs.map((job) => job.location), jobLocationSearch.value);
-        const directions = [...jobDirectionFilter.selectedOptions].map((option) => option.value); const foreignTags = [...jobForeignFilter.selectedOptions].map((option) => option.value); const locations = [...jobLocationFilter.selectedOptions].map((option) => option.value);
+        renderPendingFilters();
+        const directions = [...pendingMultiFilters.direction]; const foreignTags = [...pendingMultiFilters.foreignTag]; const locations = [...pendingMultiFilters.location];
         const minimumScore = jobScoreFilter.value === "" ? null : Number(jobScoreFilter.value);
         const filtered = jobs.filter((job) => {
           const score = jobScore(job);
@@ -1768,8 +1808,23 @@
       historyJobsTab.addEventListener("click", () => showJobsBoard("history"));
       recordFavoritesTab.addEventListener("click", () => showJobsBoard("favorites"));
       activeJobsTab.addEventListener("click", () => showJobsBoard("active"));
-      [jobDirectionFilter, jobForeignFilter, jobLocationFilter, jobScoreFilter, jobSort, jobDateFilter].forEach((control) => control.addEventListener("change", () => { pendingJobsPage = 1; renderPendingJobs(); }));
-      [jobSearchFilter, jobDirectionSearch, jobForeignSearch, jobLocationSearch].forEach((control) => control.addEventListener("input", () => { pendingJobsPage = 1; renderPendingJobs(); }));
+      [jobScoreFilter, jobSort, jobDateFilter].forEach((control) => control.addEventListener("change", () => { pendingJobsPage = 1; renderPendingJobs(); }));
+      jobSearchFilter.addEventListener("input", () => { pendingJobsPage = 1; renderPendingJobs(); });
+      pendingFilterConfigs.forEach((config) => {
+        config.trigger.addEventListener("click", () => {
+          pendingFilterConfigs.forEach((other) => { if (other !== config) other.menu.classList.add("hidden"); });
+          config.menu.classList.toggle("hidden");
+        });
+        config.search.addEventListener("input", () => renderPendingFilter(config));
+        config.all.addEventListener("click", () => {
+          jobs.map(config.value).filter(Boolean).forEach((value) => pendingMultiFilters[config.key].add(value));
+          pendingJobsPage = 1; renderPendingJobs();
+        });
+        config.clear.addEventListener("click", () => { pendingMultiFilters[config.key].clear(); pendingJobsPage = 1; renderPendingJobs(); });
+      });
+      document.addEventListener("click", (event) => {
+        pendingFilterConfigs.forEach((config) => { if (!config.menu.parentElement.contains(event.target)) config.menu.classList.add("hidden"); });
+      });
       jobSheetFilter.addEventListener("change", loadJobsPanel);
       historyJobSort.addEventListener("change", renderHistoryJobs);
       closeTailorBtn.addEventListener("click", () => tailorEditor.classList.add("hidden"));
