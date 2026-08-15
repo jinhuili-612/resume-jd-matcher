@@ -211,6 +211,7 @@
               <p class="mt-2 text-sm text-slate-500">从待投列表挑选岗位，生成材料后由你本人完成投递与推进。</p>
             </div>
             <div class="flex flex-wrap gap-2">
+              <button id="draftsToggleBtn" type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">申请材料</button>
               <button id="exportJobsBtn" type="button" class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100">导出岗位与状态</button>
               <button id="closeJobsBtn" type="button" class="px-2 py-2 text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回匹配</button>
             </div>
@@ -259,10 +260,19 @@
           <label for="generatorResumeSelect" class="mt-5 block text-sm font-semibold text-slate-700">选择基础简历</label>
           <select id="generatorResumeSelect" class="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"></select>
           <div class="mt-7 grid gap-6 lg:grid-cols-2">
-            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">优化简历</h3><button id="generateResumePartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="resumePartStatus" class="mt-3 text-sm text-slate-500">空闲</p><div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div id="resumePartProgress" class="h-full w-0 rounded-full bg-indigo-500 transition-[width] duration-300"></div></div><label for="generatorResumeOutput" class="sr-only">优化简历结果</label><textarea id="generatorResumeOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的定制简历会显示在这里"></textarea><button id="copyResumePartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="resumePartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
-            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">求职信</h3><button id="generateCoverPartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="coverPartStatus" class="mt-3 text-sm text-slate-500">空闲</p><div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div id="coverPartProgress" class="h-full w-0 rounded-full bg-indigo-500 transition-[width] duration-300"></div></div><label for="generatorCoverOutput" class="sr-only">求职信结果</label><textarea id="generatorCoverOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的求职信会显示在这里"></textarea><button id="copyCoverPartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="coverPartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
+            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">优化简历</h3><button id="generateResumePartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="resumePartStatus" class="mt-3 hidden text-sm text-slate-500"></p><div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div id="resumePartProgress" class="h-full w-0 rounded-full bg-indigo-500 transition-[width] duration-300"></div></div><label for="generatorResumeOutput" class="sr-only">优化简历结果</label><textarea id="generatorResumeOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的定制简历会显示在这里"></textarea><button id="copyResumePartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="resumePartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
+            <section class="rounded-xl border border-slate-200 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold text-slate-900">求职信</h3><button id="generateCoverPartBtn" type="button" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70">生成</button></div><p id="coverPartStatus" class="mt-3 hidden text-sm text-slate-500"></p><div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div id="coverPartProgress" class="h-full w-0 rounded-full bg-indigo-500 transition-[width] duration-300"></div></div><label for="generatorCoverOutput" class="sr-only">求职信结果</label><textarea id="generatorCoverOutput" class="mt-4 min-h-80 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100" placeholder="生成后的求职信会显示在这里"></textarea><button id="copyCoverPartBtn" type="button" class="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900">复制</button><div id="coverPartNotes" class="mt-4 hidden rounded-lg bg-indigo-50 p-3 text-sm leading-6 text-indigo-950"></div></section>
           </div>
           <div class="mt-7 border-t border-slate-200 pt-6"><button id="saveGeneratorDraftBtn" type="button" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70">存为草稿</button><p id="saveGeneratorDraftStatus" class="mt-3 text-sm text-slate-500"></p></div>
+        </div>
+      </section>
+
+      <section id="draftsPanel" class="hidden" aria-live="polite">
+        <div class="mx-auto max-w-5xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-sm font-semibold tracking-wide text-indigo-600">APPLICATION LIBRARY</p><h2 class="mt-1 text-2xl font-bold text-slate-900">申请材料</h2></div><button id="backToJobsFromDraftsBtn" type="button" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回岗位面板</button></div>
+          <p id="draftsStatus" class="mt-5 text-sm text-slate-500"></p>
+          <div id="draftsListView" class="mt-5 space-y-3"></div>
+          <div id="draftDetailView" class="hidden"><button id="backToDraftsListBtn" type="button" class="mt-5 text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回申请材料</button><div id="draftDetail" class="mt-4"></div></div>
         </div>
       </section>
 
@@ -354,6 +364,7 @@
       const jobsPanel = document.getElementById("jobsPanel");
       const closeJobsBtn = document.getElementById("closeJobsBtn");
       const exportJobsBtn = document.getElementById("exportJobsBtn");
+      const draftsToggleBtn = document.getElementById("draftsToggleBtn");
       const pendingJobsTab = document.getElementById("pendingJobsTab");
       const activeJobsTab = document.getElementById("activeJobsTab");
       const pendingJobsView = document.getElementById("pendingJobsView");
@@ -400,6 +411,13 @@
       const copyCoverPartBtn = document.getElementById("copyCoverPartBtn");
       const saveGeneratorDraftBtn = document.getElementById("saveGeneratorDraftBtn");
       const saveGeneratorDraftStatus = document.getElementById("saveGeneratorDraftStatus");
+      const draftsPanel = document.getElementById("draftsPanel");
+      const backToJobsFromDraftsBtn = document.getElementById("backToJobsFromDraftsBtn");
+      const draftsStatus = document.getElementById("draftsStatus");
+      const draftsListView = document.getElementById("draftsListView");
+      const draftDetailView = document.getElementById("draftDetailView");
+      const draftDetail = document.getElementById("draftDetail");
+      const backToDraftsListBtn = document.getElementById("backToDraftsListBtn");
       const closeProfileBtn = document.getElementById("closeProfileBtn");
       const profileList = document.getElementById("profileList");
       const profileEditorTitle = document.getElementById("profileEditorTitle");
@@ -450,6 +468,7 @@
       let selectedTailorJob = null;
       let generatorJob = null;
       let generatorResumes = [];
+      let savedDrafts = [];
       let resumeProgressTimer;
       let coverProgressTimer;
       const activeStages = ["已投", "笔试OA", "一面", "二面", "终面", "Offer", "已拒", "已结束"];
@@ -1359,7 +1378,7 @@
         generatorJobMeta.textContent = [job.company, job.location].filter(Boolean).join(" · ") || "岗位信息待补充";
         generatorJdInput.value = job.jdText || "";
         generatorResumeOutput.value = ""; generatorCoverOutput.value = ""; renderGeneratorNotes(resumePartNotes, []); renderGeneratorNotes(coverPartNotes, []);
-        resumePartStatus.textContent = "空闲"; coverPartStatus.textContent = "空闲"; saveGeneratorDraftStatus.textContent = "";
+        resumePartStatus.textContent = ""; coverPartStatus.textContent = ""; resumePartStatus.className = "mt-3 hidden text-sm text-slate-500"; coverPartStatus.className = "mt-3 hidden text-sm text-slate-500"; saveGeneratorDraftStatus.textContent = "";
         [generateResumePartBtn, generateCoverPartBtn].forEach((partButton) => { delete partButton.dataset.loading; partButton.disabled = true; partButton.textContent = "生成"; });
         finishGeneratorProgress("resume", false); finishGeneratorProgress("cover", false);
         matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); generatorPanel.classList.remove("hidden");
@@ -1394,7 +1413,8 @@
         const jdText = generatorJdInput.value.trim();
         if (!resume?.text?.trim()) { status.className = "mt-3 text-sm text-red-600"; status.textContent = "请选择有效的基础简历。"; return; }
         if (!jdText) { status.className = "mt-3 text-sm text-red-600"; status.textContent = "请先填写岗位 JD。"; generatorJdInput.focus(); return; }
-        button.disabled = true; button.dataset.loading = "true"; button.innerHTML = '<span class="mr-1 inline-block animate-spin">◌</span>正在生成'; status.className = "mt-3 text-sm text-slate-500"; status.textContent = "正在生成…"; startGeneratorProgress(type);
+        button.disabled = true; button.dataset.loading = "true"; button.innerHTML = '<span class="mr-1 inline-block animate-spin">◌</span>正在生成'; status.className = "mt-3 text-sm text-slate-500"; status.textContent = "生成中…"; startGeneratorProgress(type);
+        let failed = false;
         try {
           const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 65_000);
           let response;
@@ -1402,7 +1422,7 @@
           const result = await response.json().catch(() => ({}));
           if (!response.ok || typeof result[field] !== "string") throw new Error(result.error || "生成失败，请稍后重试。");
           output.value = result[field]; renderGeneratorNotes(notes, result.changeNotes); finishGeneratorProgress(type, true); status.className = "mt-3 text-sm text-emerald-700"; status.textContent = "已完成，可继续编辑或重新生成。";
-        } catch (error) { finishGeneratorProgress(type, false); status.className = "mt-3 text-sm text-red-600"; status.textContent = error.name === "AbortError" ? "生成超时，请重试。" : (error.message || "生成失败，请稍后重试。"); } finally { delete button.dataset.loading; button.textContent = output.value.trim() ? "重新生成" : "生成"; updateGeneratorGenerateButtons(); }
+        } catch (error) { failed = true; finishGeneratorProgress(type, false); status.className = "mt-3 text-sm text-red-600"; status.textContent = `失败：${error.name === "AbortError" ? "生成超时，请重试。" : (error.message || "请稍后重试。")}`; } finally { delete button.dataset.loading; button.textContent = failed ? "重试" : (output.value.trim() ? "重新生成" : "生成"); updateGeneratorGenerateButtons(); }
       }
 
       async function copyGeneratorPart(output, status) {
@@ -1437,13 +1457,61 @@
         } catch (error) { tailorStatus.className = "mt-3 text-sm text-red-600"; tailorStatus.textContent = error.message || "保存草稿失败，请稍后重试。"; } finally { saveDraftBtn.disabled = false; saveDraftBtn.textContent = "另存为草稿"; }
       }
 
-      function showJobs() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); jobsPanel.classList.remove("hidden"); loadJobsPanel(); }
+      function setDraftsStatus(message, isError = false) {
+        draftsStatus.textContent = message;
+        draftsStatus.className = `mt-5 text-sm ${isError ? "text-red-600" : "text-slate-500"}`;
+      }
+
+      function showDraftsList() { draftDetail.replaceChildren(); draftDetailView.classList.add("hidden"); draftsListView.classList.remove("hidden"); }
+
+      function renderDraftsList() {
+        draftsListView.replaceChildren();
+        if (!savedDrafts.length) { draftsListView.append(createTextElement("p", "rounded-xl border border-slate-200 px-4 py-5 text-sm text-slate-500", "还没有保存的申请材料。")); return; }
+        savedDrafts.forEach((draft) => {
+          const item = document.createElement("article"); item.className = "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4";
+          const open = document.createElement("button"); open.type = "button"; open.className = "min-w-0 flex-1 text-left";
+          open.append(createTextElement("p", "truncate font-semibold text-indigo-700 hover:underline", draft.jobTitle || "未命名岗位"), createTextElement("p", "mt-1 text-xs text-slate-500", `更新于 ${formatFavoriteTime(draft.updatedAt)}`)); open.addEventListener("click", () => renderDraftDetail(draft));
+          item.append(open, createTextElement("span", "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700", "已保存")); draftsListView.append(item);
+        });
+      }
+
+      async function loadDrafts() {
+        setDraftsStatus("正在加载申请材料…"); draftsListView.replaceChildren();
+        try {
+          const response = await fetch("/api/drafts"); const drafts = await response.json().catch(() => []);
+          if (!response.ok || !Array.isArray(drafts)) throw new Error(drafts.error || "读取申请材料失败。");
+          savedDrafts = drafts.filter((draft) => draft && typeof draft.id === "string").sort((left, right) => new Date(right.updatedAt || 0) - new Date(left.updatedAt || 0));
+          renderDraftsList(); setDraftsStatus(savedDrafts.length ? `共 ${savedDrafts.length} 份已保存材料。` : "");
+        } catch (error) { setDraftsStatus(error.message || "读取申请材料失败，请稍后重试。", true); }
+      }
+
+      function renderDraftDetail(draft) {
+        const detail = document.createElement("article"); detail.className = "rounded-xl border border-slate-200 p-4 sm:p-6";
+        detail.append(createTextElement("h3", "text-xl font-bold text-slate-900", draft.jobTitle || "未命名岗位"), createTextElement("p", "mt-2 text-sm text-slate-500", `状态：已保存 · 更新于 ${formatFavoriteTime(draft.updatedAt)}`));
+        const resumeLabel = createTextElement("label", "mt-5 block text-sm font-semibold text-slate-700", "定制简历副本"); const resumeInput = document.createElement("textarea"); resumeInput.className = "mt-2 min-h-72 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"; resumeInput.value = draft.tailoredResume || "";
+        const coverLabel = createTextElement("label", "mt-5 block text-sm font-semibold text-slate-700", "求职信"); const coverInput = document.createElement("textarea"); coverInput.className = "mt-2 min-h-52 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"; coverInput.value = draft.coverLetter || "";
+        const actions = document.createElement("div"); actions.className = "mt-5 flex flex-wrap gap-3";
+        const save = createTextElement("button", "rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-70", "保存修改"); save.type = "button";
+        const copyResume = createTextElement("button", "rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50", "复制简历"); copyResume.type = "button";
+        const copyCover = createTextElement("button", "rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50", "复制求职信"); copyCover.type = "button";
+        const remove = createTextElement("button", "rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50", "删除"); remove.type = "button";
+        const status = createTextElement("p", "self-center text-sm text-slate-500", "");
+        save.addEventListener("click", async () => { save.disabled = true; status.className = "self-center text-sm text-slate-500"; status.textContent = "正在保存…"; try { const response = await fetch(`/api/drafts/${encodeURIComponent(draft.id)}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tailoredResume: resumeInput.value, coverLetter: coverInput.value }) }); const updated = await response.json().catch(() => ({})); if (!response.ok || !updated.id) throw new Error(updated.error || "保存草稿失败。"); const index = savedDrafts.findIndex((item) => item.id === updated.id); if (index >= 0) savedDrafts.splice(index, 1, updated); status.className = "self-center text-sm text-emerald-700"; status.textContent = "已保存。"; } catch (error) { status.className = "self-center text-sm text-red-600"; status.textContent = error.message || "保存草稿失败。"; } finally { save.disabled = false; } });
+        copyResume.addEventListener("click", () => copyGeneratorPart(resumeInput, status)); copyCover.addEventListener("click", () => copyGeneratorPart(coverInput, status));
+        remove.addEventListener("click", async () => { if (!window.confirm("确定删除这份申请材料吗？")) return; remove.disabled = true; try { const response = await fetch(`/api/drafts/${encodeURIComponent(draft.id)}`, { method: "DELETE" }); const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.error || "删除草稿失败。"); savedDrafts = savedDrafts.filter((item) => item.id !== draft.id); showDraftsList(); renderDraftsList(); setDraftsStatus("申请材料已删除。"); } catch (error) { status.className = "self-center text-sm text-red-600"; status.textContent = error.message || "删除草稿失败。"; remove.disabled = false; } });
+        actions.append(save, copyResume, copyCover, remove, status); detail.append(resumeLabel, resumeInput, coverLabel, coverInput, actions); draftDetail.replaceChildren(detail); draftsListView.classList.add("hidden"); draftDetailView.classList.remove("hidden");
+      }
+
+      function showDrafts() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); jobsPanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); draftsPanel.classList.remove("hidden"); showDraftsList(); loadDrafts(); }
+
+      function showJobs() { matcherView.classList.add("hidden"); favoritesPanel.classList.add("hidden"); profilePanel.classList.add("hidden"); generatorPanel.classList.add("hidden"); draftsPanel.classList.add("hidden"); jobsPanel.classList.remove("hidden"); loadJobsPanel(); }
 
       function showFavorites() {
         matcherView.classList.add("hidden");
         profilePanel.classList.add("hidden");
         jobsPanel.classList.add("hidden");
         generatorPanel.classList.add("hidden");
+        draftsPanel.classList.add("hidden");
         favoritesPanel.classList.remove("hidden");
         showFavoritesList();
         loadFavorites();
@@ -1454,6 +1522,7 @@
         profilePanel.classList.add("hidden");
         jobsPanel.classList.add("hidden");
         generatorPanel.classList.add("hidden");
+        draftsPanel.classList.add("hidden");
         matcherView.classList.remove("hidden");
       }
 
@@ -1570,6 +1639,7 @@
         favoritesPanel.classList.add("hidden");
         jobsPanel.classList.add("hidden");
         generatorPanel.classList.add("hidden");
+        draftsPanel.classList.add("hidden");
         profilePanel.classList.remove("hidden");
         setProfileStatus("正在加载简历列表…");
         loadResumes();
@@ -1614,6 +1684,9 @@
       closeFavoritesBtn.addEventListener("click", showMatcher);
       closeProfileBtn.addEventListener("click", showMatcher);
       closeJobsBtn.addEventListener("click", showMatcher);
+      draftsToggleBtn.addEventListener("click", showDrafts);
+      backToJobsFromDraftsBtn.addEventListener("click", showJobs);
+      backToDraftsListBtn.addEventListener("click", showDraftsList);
       backToJobsFromGeneratorBtn.addEventListener("click", () => { generatorPanel.classList.add("hidden"); jobsPanel.classList.remove("hidden"); });
       pendingJobsTab.addEventListener("click", () => {
         pendingJobsView.classList.remove("hidden"); activeJobsView.classList.add("hidden");
