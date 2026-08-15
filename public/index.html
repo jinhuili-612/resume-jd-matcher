@@ -1161,9 +1161,9 @@
         } catch (error) { setJobsStatus(error.message || "保存岗位进度失败，请稍后重试。", true); button.disabled = false; }
       }
 
-      function requestManualJd() {
+      function requestManualJd(message = "") {
         manualJdInput.value = "";
-        manualJdStatus.textContent = "";
+        manualJdStatus.textContent = message;
         manualJdDialog.showModal();
         manualJdInput.focus();
         return new Promise((resolve) => {
@@ -1191,14 +1191,21 @@
         });
       }
 
-      async function ensureJdText(job) {
+      async function ensureJdText(job, { onManual } = {}) {
         const existing = typeof job?.jdText === "string" ? job.jdText.trim() : "";
         if (existing) return existing;
 
         if (job?.jobUrl && !job.isSearchPage) {
           setJobsStatus("正在获取岗位 JD 正文…");
           try {
-            const response = await fetch("/api/agent/resolve-jd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobUrl: job.jobUrl }) });
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 16_000);
+            let response;
+            try {
+              response = await fetch("/api/agent/resolve-jd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobUrl: job.jobUrl }), signal: controller.signal });
+            } finally {
+              clearTimeout(timeout);
+            }
             const result = await response.json().catch(() => ({}));
             if (response.ok && typeof result.jdText === "string" && result.jdText.trim() && result.needManual === false) {
               job.jdText = result.jdText.trim();
@@ -1210,8 +1217,10 @@
           }
         }
 
-        setJobsStatus("请手动粘贴岗位 JD 后继续。");
-        const jdText = await requestManualJd();
+        const manualMessage = "该岗位需登录或抓取超时，请手动粘贴岗位描述。";
+        setJobsStatus(manualMessage);
+        onManual?.(manualMessage);
+        const jdText = await requestManualJd(manualMessage);
         if (!jdText) throw new Error("未填写岗位 JD，已取消生成材料。");
         job.jdText = jdText;
         return jdText;
@@ -1220,9 +1229,9 @@
       async function generateTailor(job, button) {
         button.disabled = true; button.textContent = "准备中…"; tailorTitle.textContent = `正在为「${job.title}」生成材料`; tailorStatus.className = "mt-3 text-sm text-slate-500"; tailorStatus.textContent = "正在准备岗位 JD…";
         try {
-          const jdText = await ensureJdText(job);
+          const jdText = await ensureJdText(job, { onManual: (message) => { button.textContent = "等待粘贴 JD…"; tailorStatus.textContent = message; } });
           tailorEditor.classList.remove("hidden");
-          tailorStatus.textContent = "正在读取默认简历并生成材料…";
+          button.textContent = "生成中…"; tailorStatus.textContent = "正在读取默认简历并生成材料…";
           let defaultResume = savedResumes.find((resume) => resume.isDefault);
           if (!defaultResume) { const response = await fetch("/api/resumes"); const resumes = await response.json().catch(() => []); if (!response.ok || !Array.isArray(resumes)) throw new Error(resumes.error || "读取默认简历失败。"); savedResumes = resumes; defaultResume = resumes.find((resume) => resume.isDefault); }
           if (!defaultResume?.resumeText?.trim()) throw new Error("请先在「我的简历」中保存并设定默认简历。");

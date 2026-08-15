@@ -3,7 +3,7 @@ import { Readability } from '@mozilla/readability';
 import { JSDOM } from 'jsdom';
 import { chromium } from 'playwright';
 
-const PAGE_TIMEOUT_MS = 20_000;
+const PAGE_TIMEOUT_MS = 15_000;
 let browserPromise = null;
 
 export class RenderedPageError extends Error {
@@ -16,7 +16,7 @@ export class RenderedPageError extends Error {
 
 async function getBrowser() {
   if (!browserPromise) {
-    browserPromise = chromium.launch({ headless: true }).catch((error) => {
+    browserPromise = chromium.launch({ headless: true, timeout: PAGE_TIMEOUT_MS }).catch((error) => {
       browserPromise = null;
       throw new RenderedPageError('浏览器启动失败，请稍后重试或手动粘贴 JD 文本。');
     });
@@ -64,20 +64,30 @@ function extractReadableText(html, url) {
   }
 }
 
+function withTimeout(promise, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new RenderedPageError(message, 504)), PAGE_TIMEOUT_MS);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export async function fetchRenderedText(url) {
   let page;
 
   try {
-    const browser = await getBrowser();
-    page = await browser.newPage();
+    const browser = await withTimeout(getBrowser(), '抓取岗位页面超时，请手动粘贴 JD 文本。');
+    page = await withTimeout(browser.newPage(), '打开岗位页面超时，请手动粘贴 JD 文本。');
     page.setDefaultNavigationTimeout(PAGE_TIMEOUT_MS);
-    await page.goto(url, { timeout: PAGE_TIMEOUT_MS, waitUntil: 'networkidle' });
-
-    const [title, html, bodyText] = await Promise.all([
-      page.title(),
-      page.content(),
-      page.evaluate(() => document.body?.innerText || ''),
-    ]);
+    page.setDefaultTimeout(PAGE_TIMEOUT_MS);
+    const [title, html, bodyText] = await withTimeout((async () => {
+      await page.goto(url, { timeout: PAGE_TIMEOUT_MS, waitUntil: 'networkidle' });
+      return Promise.all([
+        page.title(),
+        page.content(),
+        page.evaluate(() => document.body?.innerText || ''),
+      ]);
+    })(), '抓取岗位页面超时，请手动粘贴 JD 文本。');
     const text = extractReadableText(html, url) || cleanText(bodyText);
 
     if (!text) {
