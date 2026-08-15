@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { analyzeWithClaude } from '../claude.js';
 import { createJobKey } from '../jobsource/index.js';
 import { upsertJobRecord } from '../records.js';
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 const router = Router();
 
@@ -19,7 +19,9 @@ router.post('/analyze', async (req, res) => {
     const normalizedCompany = typeof company === 'string' ? company.trim() : '';
     const recordKey = typeof jobKey === 'string' && jobKey.trim()
       ? jobKey.trim()
-      : (normalizedTitle || normalizedCompany ? createJobKey(normalizedTitle, normalizedCompany) : `manual:${randomUUID()}`);
+      : (normalizedTitle || normalizedCompany
+        ? createJobKey(normalizedTitle, normalizedCompany)
+        : `manual:${createHash('sha256').update(jdText.trim()).digest('hex').slice(0, 24)}`);
     await upsertJobRecord(recordKey, {
       title: normalizedTitle, company: normalizedCompany, location: typeof location === 'string' ? location.trim() : '',
       jobUrl: typeof jobUrl === 'string' ? jobUrl.trim() : null, isSearchPage: Boolean(isSearchPage), jdText: jdText.trim(),

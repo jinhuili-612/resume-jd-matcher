@@ -52,6 +52,9 @@
 
     <main class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
       <div id="matcherView">
+      <div class="mb-6 flex justify-end">
+        <button id="backToJobsFromMatcherBtn" type="button" class="text-sm font-medium text-indigo-700 hover:text-indigo-900">← 返回岗位面板</button>
+      </div>
       <section class="mx-auto max-w-3xl text-center">
         <p class="mb-3 text-sm font-semibold tracking-wide text-indigo-600">RESUME × JOB DESCRIPTION</p>
         <h2 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">让简历更贴近心仪岗位</h2>
@@ -365,6 +368,7 @@
       const profileToggleBtn = document.getElementById("profileToggleBtn");
       const jobsToggleBtn = document.getElementById("jobsToggleBtn");
       const matcherView = document.getElementById("matcherView");
+      const backToJobsFromMatcherBtn = document.getElementById("backToJobsFromMatcherBtn");
       const favoritesPanel = document.getElementById("favoritesPanel");
       const profilePanel = document.getElementById("profilePanel");
       const jobsPanel = document.getElementById("jobsPanel");
@@ -489,7 +493,7 @@
       const closeChatBtn = document.getElementById("closeChatBtn");
       const toggleChatFullscreenBtn = document.getElementById("toggleChatFullscreenBtn");
       let analysisProgressTimer;
-      let currentJob = { title: "", url: "" };
+      let currentJob = { title: "", company: "", location: "", url: "", jobKey: "" };
       let chatHistory = [];
       let chatIsSending = false;
       let chatSession = 0;
@@ -832,7 +836,7 @@
           }
 
           jdInput.value = result.text;
-          currentJob = { title: result.title || "", url: result.url || "" };
+          currentJob = { title: result.title || "", company: "", location: "", url: result.url || "", jobKey: "" };
           setFetchJobStatus(result.title ? `已抓取：${result.title}` : "已抓取岗位正文，可继续编辑。");
         } catch (error) {
           const message = error instanceof Error && error.message ? error.message : "抓取失败，请手动粘贴 JD 文本。";
@@ -1256,12 +1260,18 @@
           titleCell.append(badges);
           const appliedBtn = document.createElement("button"); appliedBtn.type = "button"; appliedBtn.className = "mr-2 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-70"; appliedBtn.textContent = "标已投";
           appliedBtn.addEventListener("click", () => updateJobStage(job, "已投", appliedBtn));
+          const matchBtn = document.createElement("button"); matchBtn.type = "button"; matchBtn.className = "mr-2 rounded-lg border border-indigo-200 px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-70"; matchBtn.textContent = "匹配";
+          matchBtn.addEventListener("click", () => startBoardMatch(job, matchBtn));
           const favoriteBtn = document.createElement("button"); favoriteBtn.type = "button"; favoriteBtn.className = "mr-2 rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-70"; favoriteBtn.textContent = record?.favorited ? "取消收藏" : "收藏";
           favoriteBtn.addEventListener("click", () => toggleRecordFavorite(job, !record?.favorited, favoriteBtn));
           const tailorBtn = document.createElement("button"); tailorBtn.type = "button"; tailorBtn.className = "rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-70"; tailorBtn.textContent = "生成申请材料";
           tailorBtn.addEventListener("click", () => generateTailor(job, tailorBtn));
-          actionCell.append(appliedBtn, favoriteBtn, tailorBtn);
-          row.append(titleCell, createTextElement("td", "px-3 py-4 text-slate-600", job.direction || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.foreignTag || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.location || "—"), createTextElement("td", "px-3 py-4 font-semibold text-slate-800", jobScore(job) === null ? "—" : `${jobScore(job)} 分`), actionCell);
+          actionCell.append(matchBtn, appliedBtn, favoriteBtn, tailorBtn);
+          const scoreCell = document.createElement("td"); scoreCell.className = "px-3 py-4 font-semibold text-slate-800";
+          const analyzedScore = Number.isFinite(record?.matchScore) ? record.matchScore : null;
+          if (analyzedScore !== null) { const scoreButton = document.createElement("button"); scoreButton.type = "button"; scoreButton.className = "text-indigo-700 hover:underline"; scoreButton.textContent = `${analyzedScore} 分`; scoreButton.title = "回看或重新匹配"; scoreButton.addEventListener("click", () => startBoardMatch(job, scoreButton)); scoreCell.append(scoreButton); }
+          else { const scoreButton = document.createElement("button"); scoreButton.type = "button"; scoreButton.className = "text-indigo-700 hover:underline"; scoreButton.textContent = "去匹配"; scoreButton.addEventListener("click", () => startBoardMatch(job, scoreButton)); scoreCell.append(scoreButton); }
+          row.append(titleCell, createTextElement("td", "px-3 py-4 text-slate-600", job.direction || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.foreignTag || "—"), createTextElement("td", "px-3 py-4 text-slate-600", job.location || "—"), scoreCell, actionCell);
           pendingJobsList.append(row);
         });
         if (filtered.length > 20) { const previous = document.createElement("button"); previous.type = "button"; previous.className = "rounded border px-3 py-1 text-sm disabled:opacity-50"; previous.textContent = "上一页"; previous.disabled = pendingJobsPage === 1; previous.addEventListener("click", () => { pendingJobsPage -= 1; renderPendingJobs(); }); const page = createTextElement("span", "px-2 py-1 text-sm text-slate-600", `${pendingJobsPage} / ${pageCount}`); const next = document.createElement("button"); next.type = "button"; next.className = "rounded border px-3 py-1 text-sm disabled:opacity-50"; next.textContent = "下一页"; next.disabled = pendingJobsPage === pageCount; next.addEventListener("click", () => { pendingJobsPage += 1; renderPendingJobs(); }); pendingJobsPagination.append(previous, page, next); }
@@ -1311,6 +1321,30 @@
           const index = jobRecords.findIndex((item) => item.jobKey === status.jobKey); if (index >= 0) jobRecords.splice(index, 1, status); else jobRecords.push(status);
           renderPendingJobs(); renderHistoryJobs(); renderRecordFavorites(); renderActiveJobs(); setJobsStatus(stage === "待投" ? "已移出追踪。" : `已更新为「${stage}」。`);
         } catch (error) { setJobsStatus(error.message || "保存岗位进度失败，请稍后重试。", true); button.disabled = false; }
+      }
+
+      async function startBoardMatch(job, button) {
+        button.disabled = true;
+        const originalText = button.textContent;
+        button.textContent = "准备中…";
+        try {
+          const jdText = await ensureJdText(job);
+          if (!savedResumes.length) await loadResumes(true);
+          const defaultResume = savedResumes.find((resume) => resume.isDefault) || savedResumes[0];
+          if (!defaultResume?.resumeText?.trim()) throw new Error("请先在「我的简历」中设置默认简历。");
+          currentJob = { title: job.title || "", company: job.company || "", location: job.location || "", url: job.jobUrl || "", jobKey: job.jobKey || "" };
+          jdInput.value = jdText;
+          jobUrlInput.value = job.jobUrl || "";
+          resumeInput.value = defaultResume.resumeText;
+          showMatcher();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          await runAnalysis();
+        } catch (error) {
+          setJobsStatus(error.message || "无法开始匹配，请稍后重试。", true);
+        } finally {
+          button.disabled = false;
+          button.textContent = originalText;
+        }
       }
 
       async function patchRecord(jobKey, updates) {
@@ -1794,6 +1828,7 @@
       closeFavoritesBtn.addEventListener("click", showMatcher);
       closeProfileBtn.addEventListener("click", showMatcher);
       closeJobsBtn.addEventListener("click", showMatcher);
+      backToJobsFromMatcherBtn.addEventListener("click", showJobs);
       draftsToggleBtn.addEventListener("click", showDrafts);
       backToJobsFromDraftsBtn.addEventListener("click", showJobs);
       backToDraftsListBtn.addEventListener("click", showDraftsList);
@@ -2165,13 +2200,12 @@
       loadSavedChats();
       resizeChatInput();
 
-      analyzeBtn.addEventListener("click", async () => {
+      async function runAnalysis() {
         const jdText = jdInput.value.trim();
         const resumeText = resumeInput.value.trim();
 
         if (!jdText || !resumeText) {
-          alert("请先填写 JD 和简历");
-          return;
+          throw new Error("请先填写 JD 和简历");
         }
 
         analyzeBtn.disabled = true;
@@ -2180,17 +2214,26 @@
         startAnalysisProgress();
 
         try {
-          const analysis = await analyze(jdText, resumeText, { title: currentJob.title, jobUrl: currentJob.url });
+          const analysis = await analyze(jdText, resumeText, { title: currentJob.title, company: currentJob.company, location: currentJob.location, jobUrl: currentJob.url, jobKey: currentJob.jobKey });
           await completeAnalysisProgress();
           renderResult(analysis);
           result.scrollIntoView({ behavior: "smooth", block: "start" });
+          await loadJobsPanel();
         } catch (error) {
           hideAnalysisProgress();
-          alert(error.message || "分析失败，请稍后重试。");
+          throw error;
         } finally {
           analyzeBtn.disabled = false;
           analyzeBtn.textContent = "开始分析";
           analyzeBtn.classList.remove("cursor-not-allowed", "opacity-70");
+        }
+      }
+
+      analyzeBtn.addEventListener("click", async () => {
+        try {
+          await runAnalysis();
+        } catch (error) {
+          alert(error.message || "分析失败，请稍后重试。");
         }
       });
     </script>
