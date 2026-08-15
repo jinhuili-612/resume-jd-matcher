@@ -37,11 +37,12 @@ function legacyAnalysisEntry(record, fallbackAt) {
     id: randomUUID(),
     at: text(record.analyzedAt) || text(record.updatedAt) || text(record.createdAt) || fallbackAt,
     resumeId: null,
-    resumeName: '历史匹配（简历未知）',
+    resumeName: '旧记录·无明细',
     matchScore: Math.round(record.matchScore),
     matchDetail: Array.isArray(output.modules) ? output.modules : {},
     summary: text(output.summary),
-    output,
+    output: Object.keys(output).length ? output : null,
+    legacyNoDetail: Object.keys(output).length === 0,
   };
 }
 
@@ -60,8 +61,27 @@ function ensureAnalysisHistoryIds(record) {
   record.analysisHistory.forEach((item) => {
     if (!item || typeof item !== 'object') return;
     if (typeof item.id !== 'string' || !item.id.trim()) { item.id = randomUUID(); changed = true; }
+    if (!item.output || typeof item.output !== 'object' || Array.isArray(item.output) || Object.keys(item.output).length === 0) {
+      if (item.output !== null || item.resumeName !== '旧记录·无明细' || !item.legacyNoDetail) { item.output = null; item.resumeName = '旧记录·无明细'; item.legacyNoDetail = true; changed = true; }
+    } else if (!text(item.resumeName) || item.resumeName === '历史匹配（简历未知）') {
+      item.resumeName = '旧记录·无明细'; changed = true;
+    }
   });
   return changed;
+}
+
+function dedupeAnalysisHistory(record) {
+  ensureRecordCollections(record);
+  const seen = new Set();
+  const unique = record.analysisHistory.filter((item) => {
+    const key = `${text(item?.at)}\u001f${item?.matchScore ?? ''}\u001f${text(item?.summary)}\u001f${JSON.stringify(item?.output ?? null)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (unique.length === record.analysisHistory.length) return false;
+  record.analysisHistory = unique;
+  return true;
 }
 
 function refreshLatestAnalysis(record) {
@@ -149,6 +169,7 @@ export async function migrateAnalysisHistoryAndDuplicateRecords(userId = LOCAL_U
   records.forEach((record) => {
     if (backfillAnalysisHistory(record, now)) changed = true;
     if (ensureAnalysisHistoryIds(record)) changed = true;
+    if (dedupeAnalysisHistory(record)) changed = true;
     if (record.analysisHistory.length) {
       const previousAt = record.analyzedAt; const previousScore = record.matchScore;
       refreshLatestAnalysis(record);
