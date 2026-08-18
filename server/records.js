@@ -1,4 +1,4 @@
-import { LOCAL_USER_ID, listFavorites, listJobRecords, listStatuses, saveJobRecords } from './data/repo.js';
+import { LOCAL_USER_ID, hasCompletedJobRecordsMigration, listFavorites, listJobRecords, listStatuses, markJobRecordsMigrationComplete, saveJobRecords } from './data/repo.js';
 import { createJobKey, normalizeJobTitle } from './jobsource/index.js';
 import { randomUUID } from 'node:crypto';
 
@@ -84,6 +84,20 @@ function dedupeAnalysisHistory(record) {
   return true;
 }
 
+function removeDuplicateLegacyAnalysisHistory(record) {
+  ensureRecordCollections(record);
+  let keptLegacyEntry = false;
+  const entries = record.analysisHistory.filter((item) => {
+    if (item?.resumeName !== '旧记录·无明细') return true;
+    if (keptLegacyEntry) return false;
+    keptLegacyEntry = true;
+    return true;
+  });
+  if (entries.length === record.analysisHistory.length) return false;
+  record.analysisHistory = entries;
+  return true;
+}
+
 function refreshLatestAnalysis(record) {
   if (!record.analysisHistory.length) return;
   record.analysisHistory.sort((left, right) => new Date(left.at || 0) - new Date(right.at || 0));
@@ -130,7 +144,6 @@ export async function upsertJobRecord(jobKey, updates = {}, userId = LOCAL_USER_
   let record = records.find((item) => item.jobKey === jobKey);
   if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
   ensureRecordCollections(record);
-  backfillAnalysisHistory(record, now);
   ensureAnalysisHistoryIds(record);
   applyUpdates(record, updates, now);
   await saveJobRecords(records, userId);
@@ -147,7 +160,6 @@ export async function appendJobAnalysis(jobKey, updates, analysis, { resumeId = 
   let record = records.find((item) => item.jobKey === jobKey);
   if (!record) { record = newRecord(jobKey.trim(), updates, userId, now); records.push(record); }
   ensureRecordCollections(record);
-  backfillAnalysisHistory(record, now);
   ensureAnalysisHistoryIds(record);
   record.analysisHistory.push({
     id: randomUUID(),
@@ -170,6 +182,7 @@ export async function migrateAnalysisHistoryAndDuplicateRecords(userId = LOCAL_U
     if (backfillAnalysisHistory(record, now)) changed = true;
     if (ensureAnalysisHistoryIds(record)) changed = true;
     if (dedupeAnalysisHistory(record)) changed = true;
+    if (removeDuplicateLegacyAnalysisHistory(record)) changed = true;
     if (record.analysisHistory.length) {
       const previousAt = record.analyzedAt; const previousScore = record.matchScore;
       refreshLatestAnalysis(record);
@@ -253,4 +266,15 @@ export async function migrateLegacyFavorites(userId = LOCAL_USER_ID) {
     records.push(record); byKey.set(jobKey, record); changed = true;
   });
   if (changed) await saveJobRecords(records, userId);
+}
+
+// Legacy status/favorites files are import-only.  The marker is deliberately
+// written last so a successful migration can never be replayed on restart.
+export async function migrateLegacyJobRecordsOnce(userId = LOCAL_USER_ID) {
+  if (await hasCompletedJobRecordsMigration()) return false;
+  await migrateLegacyStatuses(userId);
+  await migrateLegacyFavorites(userId);
+  await migrateAnalysisHistoryAndDuplicateRecords(userId);
+  await markJobRecordsMigrationComplete();
+  return true;
 }

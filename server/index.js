@@ -14,7 +14,7 @@ import draftsRouter from './routes/drafts.js';
 import exportRouter from './routes/export.js';
 import agentResolveRouter from './routes/agentResolve.js';
 import recordsRouter from './routes/records.js';
-import { migrateAnalysisHistoryAndDuplicateRecords, migrateLegacyFavorites, migrateLegacyStatuses } from './records.js';
+import { migrateLegacyJobRecordsOnce } from './records.js';
 import statusRouter from './routes/status.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -42,9 +42,7 @@ app.use(express.static(publicDirectory));
 
 try {
   await initializeResumes();
-  await migrateLegacyStatuses();
-  await migrateLegacyFavorites();
-  await migrateAnalysisHistoryAndDuplicateRecords();
+  await migrateLegacyJobRecordsOnce();
 } catch {
   // 简历数据初始化失败时仍允许服务启动，接口会返回友好错误。
 }

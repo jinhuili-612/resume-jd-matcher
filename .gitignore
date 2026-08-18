@@ -8,4 +8,5 @@ server/data/resumes.json
 server/data/drafts.json
 server/data/status.json
 server/data/jobrecords.json
+server/data/.jobrecords-migrated
 node_modules/

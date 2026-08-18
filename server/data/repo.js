@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -17,6 +17,7 @@ const files = {
   status: path.join(dataDirectory, 'status.json'),
 };
 const legacyProfileFile = path.join(dataDirectory, 'profile.json');
+const jobRecordsMigrationMarker = path.join(dataDirectory, '.jobrecords-migrated');
 
 async function readCollection(name, { initializeOnMissing = true } = {}) {
   await mkdir(dataDirectory, { recursive: true });
@@ -114,6 +115,15 @@ export async function listJobRecords(userId = LOCAL_USER_ID) {
 export async function saveJobRecords(records, userId = LOCAL_USER_ID) {
   const allRecords = await readCollection('jobrecords');
   await writeCollection('jobrecords', [...allRecords.filter((record) => record?.userId !== userId), ...records]);
+}
+
+export async function hasCompletedJobRecordsMigration() {
+  try { await access(jobRecordsMigrationMarker); return true; } catch { return false; }
+}
+
+export async function markJobRecordsMigrationComplete() {
+  await mkdir(dataDirectory, { recursive: true });
+  await writeFile(jobRecordsMigrationMarker, `${new Date().toISOString()}\n`);
 }
 
 export async function listChats(userId = LOCAL_USER_ID) {

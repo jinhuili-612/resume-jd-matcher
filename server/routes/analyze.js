@@ -22,11 +22,12 @@ router.post('/analyze', async (req, res) => {
       : (normalizedTitle || normalizedCompany
         ? createJobKey(normalizedTitle, normalizedCompany)
         : `manual:${createHash('sha256').update(jdText.trim()).digest('hex').slice(0, 24)}`);
-    await appendJobAnalysis(recordKey, {
-      title: normalizedTitle, company: normalizedCompany, location: typeof location === 'string' ? location.trim() : '',
+    const manualTitle = normalizedTitle || (normalizedCompany ? `手动匹配岗位 · ${normalizedCompany}` : '手动匹配岗位');
+    const jobRecord = await appendJobAnalysis(recordKey, {
+      title: manualTitle, company: normalizedCompany, location: typeof location === 'string' ? location.trim() : '',
       jobUrl: typeof jobUrl === 'string' ? jobUrl.trim() : null, isSearchPage: Boolean(isSearchPage), jdText: jdText.trim(),
     }, analysis, { resumeId, resumeName });
-    return res.json(analysis);
+    return res.json({ ...analysis, jobRecord });
   } catch (error) {
     if (error.message === 'missing-api-key') {
       return res.status(500).json({ error: '服务器未配置 Claude API Key。' });

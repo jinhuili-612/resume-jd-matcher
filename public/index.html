@@ -1971,16 +1971,18 @@
         saveStatus.textContent = "正在保存收藏…";
 
         try {
-          const response = await fetch("/api/favorites", {
-            method: "POST",
+          const jobKey = analysis.jobRecord?.jobKey || currentJob.jobKey;
+          if (!jobKey) throw new Error("匹配记录尚未生成，请重新运行匹配。");
+          const response = await fetch(`/api/records/${encodeURIComponent(jobKey)}`, {
+            method: "PATCH",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
-              jobTitle: currentJob.title || "未命名岗位",
-              jobUrl: currentJob.url || "",
+              favorited: true,
+              title: analysis.jobRecord?.title || currentJob.title || "手动匹配岗位",
+              company: analysis.jobRecord?.company || currentJob.company || "",
+              location: analysis.jobRecord?.location || currentJob.location || "",
+              jobUrl: analysis.jobRecord?.jobUrl || currentJob.url || null,
               jdText: jdInput.value.trim(),
-              matchScore: analysis.matchScore,
-              summary: analysis.summary || "",
-              analysis,
             }),
           });
           const savedFavorite = await response.json();
@@ -1989,7 +1991,7 @@
           }
 
           saveStatus.className = "mt-3 text-sm text-emerald-700";
-          saveStatus.textContent = "已收藏，可在收藏夹中查看。";
+          saveStatus.textContent = "已收藏，可在收藏板块中查看或删除。";
           saveButton.textContent = "已收藏";
         } catch (error) {
           saveStatus.className = "mt-3 text-sm text-red-600";
@@ -2143,6 +2145,17 @@
         suggestionsCard.append(suggestionList);
 
         container.append(scoreCard);
+        const favoriteActions = document.createElement("div");
+        favoriteActions.className = "mt-5 flex flex-wrap items-center gap-3";
+        const favoriteButton = document.createElement("button");
+        favoriteButton.type = "button";
+        favoriteButton.className = "rounded-lg border border-amber-200 px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-50 disabled:opacity-70";
+        favoriteButton.textContent = analysis.jobRecord?.favorited ? "已收藏" : "收藏岗位";
+        favoriteButton.disabled = Boolean(analysis.jobRecord?.favorited);
+        const favoriteStatus = createTextElement("p", "text-sm text-slate-500", "");
+        favoriteButton.addEventListener("click", () => saveFavorite(analysis, favoriteButton, favoriteStatus));
+        favoriteActions.append(favoriteButton, favoriteStatus);
+        container.append(favoriteActions);
         if (modules.length > 0) {
           container.append(modulesCard);
         }
@@ -2260,6 +2273,9 @@
         try {
           const selectedResume = savedResumes.find((resume) => resume.resumeText === resumeText);
           const analysis = await analyze(jdText, resumeText, { title: currentJob.title, company: currentJob.company, location: currentJob.location, jobUrl: currentJob.url, jobKey: currentJob.jobKey, resumeId: selectedResume?.id || null, resumeName: selectedResume?.name || "手动输入简历" });
+          if (analysis.jobRecord?.jobKey) {
+            currentJob = { title: analysis.jobRecord.title || "", company: analysis.jobRecord.company || "", location: analysis.jobRecord.location || "", url: analysis.jobRecord.jobUrl || "", jobKey: analysis.jobRecord.jobKey };
+          }
           await completeAnalysisProgress();
           renderResult(analysis);
           result.scrollIntoView({ behavior: "smooth", block: "start" });
