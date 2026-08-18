@@ -232,7 +232,7 @@
               <div class="relative"><button id="jobForeignFilterTrigger" type="button" class="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">外资 <span>▾</span></button><div id="jobForeignFilterMenu" class="absolute z-30 mt-2 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"><input id="jobForeignFilterSearch" type="search" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索外资标记" /><div class="mt-2 flex gap-3 text-xs"><button id="jobForeignFilterAll" type="button" class="text-indigo-700 hover:underline">全选</button><button id="jobForeignFilterClear" type="button" class="text-slate-600 hover:underline">清除</button></div><div id="jobForeignFilterOptions" class="mt-2 max-h-52 space-y-1 overflow-y-auto"></div></div></div>
               <div class="relative"><button id="jobLocationFilterTrigger" type="button" class="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">城市 <span>▾</span></button><div id="jobLocationFilterMenu" class="absolute z-30 mt-2 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"><input id="jobLocationFilterSearch" type="search" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="搜索城市" /><div class="mt-2 flex gap-3 text-xs"><button id="jobLocationFilterAll" type="button" class="text-indigo-700 hover:underline">全选</button><button id="jobLocationFilterClear" type="button" class="text-slate-600 hover:underline">清除</button></div><div id="jobLocationFilterOptions" class="mt-2 max-h-52 space-y-1 overflow-y-auto"></div></div></div>
               <select id="jobScoreFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">全部匹配分</option><option value="80">80 分及以上</option><option value="60">60 分及以上</option><option value="0">有匹配分</option></select>
-              <select id="jobSort" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="date-desc">按更新时间（最新）</option><option value="score-desc">按匹配分（高到低）</option><option value="score-asc">按匹配分（低到高）</option></select>
+              <select id="jobSort" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="date-asc">按更新时间（正序）</option><option value="date-desc" selected>按更新时间（倒序）</option><option value="score-desc">按匹配分（高到低）</option><option value="score-asc">按匹配分（低到高）</option></select>
             </div>
             <div class="mt-5 overflow-x-auto">
               <table class="min-w-full text-left text-sm">
@@ -1246,7 +1246,8 @@
             const right = jobScore(b) ?? -1;
             return jobSort.value === "score-asc" ? left - right : right - left;
           }
-          return new Date(b.firstSeenDate || 0) - new Date(a.firstSeenDate || 0);
+          const dateDifference = new Date(a.firstSeenDate || 0) - new Date(b.firstSeenDate || 0);
+          return jobSort.value === "date-asc" ? dateDifference : -dateDifference;
         });
         return filtered;
       }
