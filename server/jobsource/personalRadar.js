@@ -28,8 +28,8 @@ function toIsoDate(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toISOString();
 }
 
-function getCellLink(sheet, rowIndex) {
-  const cell = sheet[`M${rowIndex}`];
+function getCellLink(sheet, rowIndex, columnIndex) {
+  const cell = sheet[XLSX.utils.encode_cell({ r: rowIndex - 1, c: columnIndex })];
   return typeof cell?.l?.Target === 'string' ? cell.l.Target : '';
 }
 
@@ -37,11 +37,18 @@ function isSearchPage(label) {
   return toText(label).includes('搜索页');
 }
 
-function rowToJobItem(sheet, row, rowIndex) {
-  const values = Object.fromEntries(headers.map((header, index) => [header, row[index]]));
+function rowToJobItem(sheet, row, rowIndex, columnIndexes) {
+  const values = Object.fromEntries(headers.map((header) => [header, row[columnIndexes.get(header)]]));
   const title = toText(values.职位);
   const company = toText(values.公司);
-  const firstSeenDate = toIsoDate(values.抓取日期);
+  const capturedDate = toIsoDate(values.抓取日期);
+  const updatedDate = toIsoDate(row[columnIndexes.get('更新日期')]);
+  // firstSeenDate is the source date exposed by the JobItem contract. When the
+  // radar has refreshed a row, expose that newer date so consumers can sort and
+  // display the job's effective update time without knowing Excel's schema.
+  const firstSeenDate = updatedDate && (!capturedDate || new Date(updatedDate) > new Date(capturedDate))
+    ? updatedDate
+    : capturedDate;
   if (!title || !firstSeenDate) return null;
 
   const linkLabel = toText(values.投递链接);
@@ -50,7 +57,7 @@ function rowToJobItem(sheet, row, rowIndex) {
     title,
     company,
     location: toText(values['城市/地点']),
-    jobUrl: getCellLink(sheet, rowIndex),
+    jobUrl: getCellLink(sheet, rowIndex, columnIndexes.get('投递链接')),
     isSearchPage: isSearchPage(linkLabel),
     jdText: '',
     source: toText(values.来源) || 'radar',
@@ -58,6 +65,8 @@ function rowToJobItem(sheet, row, rowIndex) {
     foreignTag: toText(values.公司性质),
     firstSeenDate,
     rawExtra: {
+      capturedDate,
+      updatedDate,
       experience: toText(values['届别/经验']),
       salary: toText(values.薪资),
       industry: toText(values['行业/规模']),
@@ -131,8 +140,9 @@ export class PersonalRadarSource extends JobSource {
     const worksheet = workbook.Sheets[sheetName];
     const byJobKey = new Map();
     const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null, raw: true });
+    const columnIndexes = new Map(rows[0].map((header, index) => [toText(header), index]));
     rows.slice(1).forEach((row, index) => {
-      const job = rowToJobItem(worksheet, row, index + 2);
+      const job = rowToJobItem(worksheet, row, index + 2, columnIndexes);
       if (!job) return;
       const existing = byJobKey.get(job.jobKey);
       if (!existing || new Date(job.firstSeenDate) < new Date(existing.firstSeenDate)) {
