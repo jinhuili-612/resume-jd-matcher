@@ -1,7 +1,6 @@
 // 此模块是后续“求职 agent”复用的浏览器自动化地基。
 import { Readability } from '@mozilla/readability';
 import { JSDOM } from 'jsdom';
-import { chromium } from 'playwright';
 
 const PAGE_TIMEOUT_MS = 15_000;
 let browserPromise = null;
@@ -16,9 +15,15 @@ export class RenderedPageError extends Error {
 
 async function getBrowser() {
   if (!browserPromise) {
-    browserPromise = chromium.launch({ headless: true, timeout: PAGE_TIMEOUT_MS }).catch((error) => {
+    browserPromise = import('playwright').then(({ chromium }) => {
+      if (!chromium) throw new Error('Playwright unavailable');
+      return chromium.launch({ headless: true, timeout: PAGE_TIMEOUT_MS });
+    }).catch((error) => {
       browserPromise = null;
-      throw new RenderedPageError('浏览器启动失败，请稍后重试或手动粘贴 JD 文本。');
+      const message = error?.code === 'ERR_MODULE_NOT_FOUND'
+        ? '链接抓取功能当前不可用，请手动粘贴 JD 文本。'
+        : '浏览器环境未就绪，请手动粘贴 JD 文本。';
+      throw new RenderedPageError(message);
     });
   }
 

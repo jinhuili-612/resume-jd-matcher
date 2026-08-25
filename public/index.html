@@ -1319,11 +1319,12 @@
         try {
           const sheet = jobSheetFilter.value ? `?sheet=${encodeURIComponent(jobSheetFilter.value)}` : "";
           const [jobsResponse, recordsResponse, sheetsResponse] = await Promise.all([fetch(`/api/jobs${sheet}`), fetch("/api/records"), fetch("/api/jobs/sheets")]);
-          const jobData = await jobsResponse.json().catch(() => []); const recordData = await recordsResponse.json().catch(() => []); const sheets = await sheetsResponse.json().catch(() => []);
-          if (!jobsResponse.ok || !Array.isArray(jobData)) throw new Error(jobData.error || "加载岗位列表失败。");
+          const jobData = await jobsResponse.json().catch(() => ({})); const recordData = await recordsResponse.json().catch(() => []); const sheetsData = await sheetsResponse.json().catch(() => ({}));
+          if (!jobsResponse.ok || !Array.isArray(jobData.jobs)) throw new Error(jobData.error || "加载岗位列表失败。");
           if (!recordsResponse.ok || !Array.isArray(recordData)) throw new Error(recordData.error || "加载岗位记录失败。");
-          if (sheetsResponse.ok && Array.isArray(sheets)) { const current = jobSheetFilter.value; jobSheetFilter.replaceChildren(new Option("默认 sheet", "")); sheets.forEach((sheetName) => jobSheetFilter.add(new Option(sheetName, sheetName))); jobSheetFilter.value = sheets.includes(current) ? current : ""; }
-          jobs = jobData; jobRecords = recordData; renderPendingJobs(); renderHistoryJobs(); renderRecordFavorites(); renderActiveJobs(); setJobsStatus(`已加载 ${jobs.length} 个岗位。`);
+          const sheets = Array.isArray(sheetsData.sheets) ? sheetsData.sheets : [];
+          if (sheetsResponse.ok) { const current = jobSheetFilter.value; jobSheetFilter.replaceChildren(new Option("默认 sheet", "")); sheets.forEach((sheetName) => jobSheetFilter.add(new Option(sheetName, sheetName))); jobSheetFilter.value = sheets.includes(current) ? current : ""; }
+          jobs = jobData.jobs; jobRecords = recordData; renderPendingJobs(); renderHistoryJobs(); renderRecordFavorites(); renderActiveJobs(); setJobsStatus(jobData.warning || sheetsData.warning || `已加载 ${jobs.length} 个岗位。`, Boolean(jobData.warning || sheetsData.warning));
         } catch (error) { setJobsStatus(error.message || "加载岗位面板失败，请稍后重试。", true); }
       }
 

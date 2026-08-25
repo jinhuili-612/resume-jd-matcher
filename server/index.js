@@ -24,6 +24,29 @@ const port = process.env.PORT || 3000;
 
 const app = express();
 
+function accessPasswordGate(req, res, next) {
+  const password = process.env.ACCESS_PASSWORD;
+  if (!password) return next();
+
+  const authorization = req.get('authorization');
+  if (typeof authorization === 'string' && authorization.startsWith('Basic ')) {
+    try {
+      const credentials = Buffer.from(authorization.slice(6), 'base64').toString('utf8');
+      const separator = credentials.indexOf(':');
+      const suppliedPassword = separator >= 0 ? credentials.slice(separator + 1) : '';
+      if (suppliedPassword === password) return next();
+    } catch {
+      // Fall through to the standard browser authentication prompt.
+    }
+  }
+
+  res.set('WWW-Authenticate', 'Basic realm="Resume JD Matcher", charset="UTF-8"');
+  return res.status(401).send('Authentication required.');
+}
+
+// Render supplies PORT and environment variables directly. Locally, dotenv/config
+// above loads the same values from the gitignored .env file.
+app.use(accessPasswordGate);
 app.use(express.json());
 app.use('/api', analyzeRouter);
 app.use('/api', fetchJobRouter);

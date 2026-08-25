@@ -59,6 +59,15 @@ npm start
 # 打开 http://localhost:3000
 ```
 
+## 部署到 Render
+
+创建一个 Render Web Service，构建命令填 `npm install`，启动命令填 `npm start`。Render 会自动提供 `PORT`，无需手动设置。请在服务的 Environment 中设置：
+
+- `CLAUDE_API_KEY`：Claude API 密钥（匹配与材料生成功能必需）。
+- `ACCESS_PASSWORD`：访问口令；设置后，所有页面与 `/api` 都需要通过 HTTP Basic Auth 输入该口令。不设置则不启用口令闸门。
+
+本地开发可将同名变量写入 `.env`；该文件已被 gitignore。Render 未安装 Playwright 浏览器或没有本地雷达 Excel 时，对应的抓取/岗位面板会显示提示并返回空数据，粘贴 JD 的核心流程不受影响。
+
 ## 路线图
 
 - [x] 匹配引擎、上传解析、链接抓取、收藏、学习助手
